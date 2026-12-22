@@ -1,0 +1,10 @@
+node_modules/
+dist/
+build/bin/
+src-tauri/target/
+release/
+__pycache__/
+*.log
+.DS_Store
+.vite/
+coverage/

@@ -1,0 +1,352 @@
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { EditorContent, useEditor } from '@tiptap/react'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import {
+  BookOpen, Check, CodeXml, Ellipsis, FilePlus2, FileText, FolderOpen, Maximize, Focus,
+  Minimize, PanelLeftOpen, PencilLine, Save, SaveAll, Search, Settings2, Keyboard, X, AlignCenter,
+} from 'lucide-react'
+import { desktop } from './files'
+import { tabName, useFiles, useTabs, type Tab, type Tabs } from './useFiles'
+import { outline, richText, sourceFirst, wordCount, type Heading } from './document'
+import { makeExtensions, prefersSource } from './markdown'
+import { Sidebar, type Preferences, type Panel } from './Sidebar'
+import { FindBar } from './FindBar'
+import { LinkDialog, Toolbar } from './Toolbar'
+import { Modal, Popover, Tool } from './ui'
+import { ImageDialog, PreferencesDialog, QuickOpen, ShortcutHelp } from './Dialogs'
+import { useKeyboard } from './keyboard'
+import { hint } from './shortcuts'
+
+type Dialog = 'quick' | 'preferences' | 'help' | 'image' | 'link'
+type Settings = { prefs: Preferences; update: (next: Partial<Preferences>) => void }
+
+// Apply focus shading as a view decoration, never as a document edit.
+const readingKey = new PluginKey('reading')
+const focusShading = new Plugin({
+  key: readingKey,
+  props: {
+    decorations(state) {
+      const { $head } = state.selection
+      if (!$head.depth) return null
+      return DecorationSet.create(state.doc, [
+        Decoration.node($head.before(1), $head.after(1), { class: 'reading' }),
+      ])
+    },
+  },
+})
+
+function preferences(): Preferences {
+  const defaults = { dark: matchMedia('(prefers-color-scheme: dark)').matches, size: 17, serif: false, sidebar: innerWidth > 710 }
+  try { return { ...defaults, ...JSON.parse(localStorage.getItem('moye.prefs') || '{}') } }
+  catch { return defaults }
+}
+
+export function App() {
+  const manager = useTabs()
+  const [prefs, setPrefs] = useState(preferences)
+  function update(next: Partial<Preferences>) {
+    const options = { ...prefs, ...next }
+    setPrefs(options)
+    try { localStorage.setItem('moye.prefs', JSON.stringify(options)) } catch { /* ephemeral profile */ }
+  }
+  return <>{manager.tabs.map(session =>
+    <Workspace key={session.id} session={session} manager={manager} prefs={prefs} update={update} />
+  )}</>
+}
+
+function Workspace({ session, manager, prefs, update }: Settings & { session: Tab; manager: Tabs }) {
+  const initial = session.note
+  const active = session.id === manager.active
+  const [source, setSource] = useState(() => sourceFirst(initial.path, initial.text))
+  const [focus, setFocus] = useState(false)
+  const [typewriter, setTypewriter] = useState(false)
+  const [finding, setFinding] = useState<{action: string; seq: number}>()
+  const [dialog, setDialog] = useState<Dialog>()
+  const [more, setMore] = useState(false)
+  const [panel, setPanel] = useState<Panel>('outline')
+  const [siblings, setSiblings] = useState<string[]>([])
+  const [toast, notify] = useState(session.error || '')
+  const [current, setCurrent] = useState(0)
+  const [items, setItems] = useState<Heading[]>([])
+  const [words, setWords] = useState(0)
+  const area = useRef<HTMLTextAreaElement>(null)
+  const scroll = useRef<HTMLDivElement>(null)
+  const tick = useRef<number | undefined>(undefined)
+  const frame = useRef(0)
+  const startInSource = useRef(source)
+  const extensions = useMemo(() => makeExtensions(), [])
+  const editor = useEditor({
+    extensions, content: startInSource.current ? '' : initial.text, contentType: 'markdown',
+    editorProps: { attributes: { spellcheck: 'false', 'aria-label': '文档正文' } },
+    shouldRerenderOnTransaction: false,
+    onUpdate: () => changed(),
+    onSelectionUpdate: ({ editor }) => {
+      if (!source) { locate(editor.state.selection.from); followCursor() }
+    },
+  })
+  const original = useRef({ node: editor.state.doc, text: startInSource.current ? '' : initial.text })
+  const read = () => source ? area.current!.value : richText(editor, original.current)
+  const files = useFiles(session, manager, read, notify)
+  const paths = useMemo(() => [...new Set([...files.recents, ...siblings])], [files.recents, siblings])
+  const closing = manager.closing === session.id
+
+  useEffect(() => {
+    let live = true
+    setSiblings([])
+    if (active && desktop && files.path && (panel !== 'outline' || dialog === 'quick')) {
+      desktop.Siblings(files.path).then(paths => { if (live) setSiblings(paths) }).catch(() => {})
+    }
+    return () => { live = false }
+  }, [active, files.path, panel, dialog])
+  function locate(pos: number, headings = items) {
+    let i = 0
+    while (i + 1 < headings.length && headings[i + 1].pos <= pos) i++
+    setCurrent(i)
+  }
+  function refresh() {
+    const doc = source ? area.current!.value : editor.state.doc
+    const headings = outline(doc)
+    setItems(headings)
+    setWords(wordCount(typeof doc === 'string' ? doc : editor.getText()))
+    locate(source ? area.current!.selectionStart : editor.state.selection.from, headings)
+  }
+  function followCursor() {
+    if (!typewriter || !active || finding) return
+    cancelAnimationFrame(frame.current)
+    frame.current = requestAnimationFrame(() => {
+      if (editor.isDestroyed) return
+      if (source && area.current) {
+        const el = area.current
+        const row = el.value.slice(0, el.selectionEnd).split('\n').length - 1
+        const style = getComputedStyle(el)
+        el.scrollTop = parseFloat(style.paddingTop) + (row + .5) * parseFloat(style.lineHeight) - el.clientHeight / 2
+      } else if (!source && scroll.current) {
+        const el = scroll.current
+        const caret = editor.view.coordsAtPos(editor.state.selection.head)
+        el.scrollTop += (caret.top + caret.bottom - el.clientHeight) / 2 - el.getBoundingClientRect().top
+      }
+    })
+  }
+  function changed() {
+    files.mark(true)
+    followCursor()
+    clearTimeout(tick.current)
+    tick.current = window.setTimeout(() => {
+      refresh()
+      files.mark(read() !== files.saved.current)
+    }, 250)
+  }
+  function refocus() {
+    if (source) area.current?.focus({ preventScroll: true })
+    else if (!editor.isDestroyed) editor.commands.focus(undefined, { scrollIntoView: false })
+  }
+  useEffect(() => {
+    refresh()
+    return () => clearTimeout(tick.current)
+  }, [source])
+  useEffect(() => {
+    if (!focus || source) return
+    editor.registerPlugin(focusShading)
+    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(readingKey) }
+  }, [editor, focus, source])
+  useEffect(() => {
+    if (active && !closing && !dialog && !finding && (!initial.sample || focus || typewriter || source || manager.tabs.length > 1)) refocus()
+    if (active) followCursor()
+    return () => cancelAnimationFrame(frame.current)
+  }, [active, focus, typewriter, source, closing])
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => notify(''), toast.length > 25 ? 6200 : 2400)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  function jump(item: Heading) {
+    if (source) {
+      const el = area.current!
+      el.focus({ preventScroll: true })
+      el.setSelectionRange(item.pos, item.pos)
+      const line = el.value.slice(0, item.pos).split('\n').length - 1
+      el.scrollTop = line * parseFloat(getComputedStyle(el).lineHeight)
+    } else {
+      const el = editor.view.domAtPos(item.pos).node
+      editor.chain().focus(undefined, { scrollIntoView: false }).setTextSelection(item.pos).run()
+      if (el instanceof Element) el.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    }
+    locate(item.pos)
+  }
+  function toggleSource() {
+    const text = read()
+    if (source && text !== richText(editor, original.current)) {
+      if (prefersSource(text)) {
+        notify('文档包含暂不支持的语法。为保留原文，请在源码模式编辑。')
+        return
+      }
+      try {
+        editor.commands.setContent(text, { contentType: 'markdown', emitUpdate: false, errorOnInvalidContent: true })
+        original.current = { node: editor.state.doc, text }
+      } catch { notify('未能解析文档，已保留全部源码。'); return }
+    }
+    setFinding(undefined)
+    files.mark(text !== files.saved.current)
+    const from = (source ? area : scroll).current!
+    const fraction = from.scrollTop / Math.max(1, from.scrollHeight - from.clientHeight)
+    if (!source) {
+      const areaEl = area.current!
+      const offset = outline(text)[current]?.pos ?? 0
+      const anchor = editor.state.selection.$from
+      const before = anchor.parent.textBetween(0, anchor.parentOffset).slice(-22)
+      const after = anchor.parent.textBetween(anchor.parentOffset, anchor.parent.content.size).slice(0, 22)
+      const match = text.indexOf(before + after, offset)
+      const pos = match < 0 ? offset : match + before.length
+      if (areaEl.value !== text) areaEl.value = text
+      areaEl.setSelectionRange(pos, pos)
+    }
+    setSource(!source)
+    requestAnimationFrame(() => {
+      const to = (source ? scroll : area).current
+      if (to && !typewriter) to.scrollTop = fraction * (to.scrollHeight - to.clientHeight)
+    })
+  }
+  function closeFind() { setFinding(undefined); refocus() }
+  function closeDialog() { setDialog(undefined); refocus() }
+  function search(action = 'find') { setFinding(last => ({ action, seq: 1 + (last?.seq ?? 0) })) }
+  function full() {
+    if (desktop) void desktop.Fullscreen().then(manager.setFullscreen).catch(() => notify('无法切换全屏'))
+    else if (document.fullscreenElement) void document.exitFullscreen()
+    else void document.documentElement.requestFullscreen?.().catch(() => notify('当前浏览器不支持全屏'))
+  }
+  function run(id: string): boolean {
+    if (more) setMore(false)
+    switch (id) {
+      case 'escape':
+        if (finding) closeFind()
+        else if (focus) setFocus(false)
+        else if (typewriter) setTypewriter(false)
+        else if (manager.fullscreen) full()
+        else return false
+        break
+      case 'save': case 'saveAs': void files.save(id === 'saveAs'); break
+      case 'new': case 'tab': case 'open': case 'sample': files.request(id); break
+      case 'window':
+        if (desktop) void desktop.NewWindow().catch(() => notify('无法创建窗口'))
+        else window.open(location.href, '_blank', 'noopener')
+        break
+      case 'source': toggleSource(); break
+      case 'find': case 'replace': case 'prev': case 'next': search(id); break
+      case 'focus': setFocus(!focus); break
+      case 'typewriter': setTypewriter(!typewriter); break
+      case 'fullscreen': full(); break
+      case 'outline': case 'articles': case 'tree':
+        setFocus(false); update({ sidebar: true }); setPanel(id)
+        break
+      case 'sidebar': setFocus(false); update({ sidebar: focus || !prefs.sidebar }); break
+      case 'quick': case 'preferences': case 'help': setDialog(id); break
+      case 'link': case 'image':
+        if (source) return false
+        setDialog(id)
+        break
+      case 'close': manager.close(); break
+      case 'quit': if (desktop) manager.quit(); break
+      case 'switch': case 'previousTab': manager.step(id === 'switch' ? 1 : -1); break
+      case 'reopen': {
+        const path = manager.lastClosed()
+        if (path) files.request({ path })
+        else notify('没有可重新打开的文件')
+        break
+      }
+      case 'zoomIn': case 'zoomOut': case 'reset': {
+        const value = id === 'reset' ? 100 : Math.min(200, Math.max(70, manager.zoom + (id === 'zoomIn' ? 10 : -10)))
+        manager.setZoom(value)
+        if (desktop) void desktop.Zoom(value / 100).catch(() => notify('无法调整显示比例'))
+        else update({ size: Math.min(24, Math.max(14, Math.round(17 * value / 100))) })
+        notify('显示比例 ' + value + '%')
+        break
+      }
+      default: return false
+    }
+    return true
+  }
+  useKeyboard({ editor, active, source: source ? area.current : null, busy: files.busy, run, notify })
+  const isSample = initial.sample && !files.path
+  const menuItems = [
+    ['new', '新建文档', FilePlus2], ['open', '打开文件', FolderOpen], ['quick', '快速打开', Search],
+    ['saveAs', '另存为', SaveAll], ['focus', '专注模式', Focus], ['typewriter', '打字机模式', AlignCenter],
+    ['fullscreen', '切换全屏', Maximize], ['preferences', '偏好设置', Settings2],
+    ['help', '键盘快捷键', Keyboard], ['sample', '使用指南', BookOpen],
+  ] as const
+  return <div hidden={!active} className={'app' + (prefs.dark ? ' dark' : '') + (focus ? ' focus' : '') +
+      (typewriter ? ' typewriter' : '') + (prefs.serif ? ' serif' : '')}
+    style={{ '--font-size': prefs.size + 'px' } as CSSProperties}>
+    {!focus && prefs.sidebar && <Sidebar items={items} current={current} jump={jump} recents={paths}
+      request={files.request} prefs={prefs} update={update} path={files.path} panel={panel} setPanel={setPanel} help={() => run('help')} />}
+    <main>
+      {!focus && <header>
+        {!prefs.sidebar && <Tool title={'展开侧栏 · ' + hint('sidebar')} icon={PanelLeftOpen} action={() => run('sidebar')} />}
+        <button className="filename" title={(files.path || files.name) + ' · ' + hint('quick')} onClick={() => run('quick')}>
+          <FileText /><strong>{files.name}</strong>
+          {files.dirty && <span className="dirty" title="有修改尚未保存" />}
+        </button>
+        <div className="grow" />
+        <div className="switch" title={'切换模式 · ' + hint('source')}>
+          <button aria-pressed={!source} onClick={() => source && toggleSource()}><PencilLine />编辑</button>
+          <button aria-pressed={source} onClick={() => !source && toggleSource()}><CodeXml />源码</button>
+        </div>
+        <button className="primary save" title={'保存 · ' + hint('save')} disabled={files.busy} onClick={() => void files.save()}><Save />保存</button>
+        <div className="anchor">
+          <Tool icon={Ellipsis} title="更多操作" action={() => setMore(!more)} />
+          {more && <Popover close={() => setMore(false)}>
+            {menuItems.map(([action, label, Icon]) => <button key={action} onClick={() => run(action)}>
+              <Icon />{label}<kbd>{hint(action)}</kbd></button>)}
+          </Popover>}
+        </div>
+      </header>}
+      {!focus && manager.tabs.length > 1 && <div className="doc-tabs" role="tablist" aria-label="打开的文档">
+        {manager.tabs.map(t => <div className="doc-tab" key={t.id} data-selected={t.id === session.id}>
+          <button role="tab" aria-selected={t.id === session.id} title={t.path || tabName(t)}
+            onClick={() => manager.activate(t.id)}>{t.dirty && <span className="dirty" />}<span>{tabName(t)}</span></button>
+          <Tool icon={X} title={'关闭 ' + tabName(t)} action={() => manager.close(t.id)} />
+        </div>)}
+      </div>}
+      {!focus && !source && <Toolbar editor={editor} find={() => search()} insert={setDialog} />}
+      <div className="workspace">
+        {finding && active && <FindBar editor={editor} signal={finding} source={source ? area.current : null} onClose={closeFind} />}
+        <div className="scroll" ref={scroll} hidden={source}>
+          <EditorContent editor={editor} />
+        </div>
+        <textarea hidden={!source} aria-label="Markdown 源码" placeholder="开始写作…" ref={area}
+          className="source" spellCheck={false} wrap="off" defaultValue={startInSource.current ? initial.text : ''}
+          onInput={changed} onSelect={e => { locate(e.currentTarget.selectionStart); followCursor() }} />
+        {toast && active && <button role="status" className="toast" onClick={() => notify('')}>{toast}</button>}
+      </div>
+      <footer>
+        <span className="file-state">
+          {files.dirty ? <><span className="dirty" />未保存</> : files.path ? <><Check />{desktop ? '已保存' : '本地文件'}</> : isSample ? '示例文档' : '新文档'}
+        </span>
+        <div className="grow" />
+        <span>{words.toLocaleString()} 字</span>
+        <span className="status-encoding">UTF-8</span>
+        <button onClick={toggleSource} title="切换编辑模式">{source ? 'Markdown 源码' : 'Markdown'}</button>
+        {source && !focus && <Tool icon={Search} title="查找与替换" action={() => search()} />}
+        {typewriter && <button title="退出打字机模式 · F9" onClick={() => run('typewriter')}><AlignCenter />打字机</button>}
+        <button title="专注模式 · F8" onClick={() => run('focus')}>
+          {focus ? <><Minimize />退出专注</> : <><Focus />专注</>}
+        </button>
+      </footer>
+    </main>
+    {closing ? <Modal title="保存当前修改？" close={manager.cancel}>
+      <p>「{files.name}」有尚未保存的修改。</p>
+      <div className="actions">
+        <button disabled={files.busy} onClick={() => manager.remove(session.id)}>不保存</button>
+        <button disabled={files.busy} onClick={manager.cancel}>取消</button>
+        <button className="primary" data-initial-focus disabled={files.busy} onClick={() => void files.save(false, true)}>保存</button>
+      </div>
+    </Modal> : active && <>
+      {dialog === 'preferences' && <PreferencesDialog prefs={prefs} update={update} close={closeDialog} />}
+      {dialog === 'help' && <ShortcutHelp close={closeDialog} />}
+      {dialog === 'quick' && <QuickOpen paths={paths} request={files.request} close={closeDialog} />}
+      {dialog === 'image' && <ImageDialog editor={editor} close={closeDialog} />}
+      {dialog === 'link' && <LinkDialog editor={editor} close={closeDialog} />}
+    </>}
+  </div>
+}

@@ -1,0 +1,107 @@
+.find-bar {
+  position: absolute;
+  z-index: 10;
+  top: 12px;
+  right: 16px;
+  width: min(376px, calc(100% - 32px));
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 #ffffff18, 0 1px 3px #0000000c, var(--shadow);
+  font-size: 13px;
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .find-bar {
+    background: color-mix(in srgb, var(--paper) 86%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    backdrop-filter: blur(22px) saturate(160%);
+  }
+}
+.find-bar > div, .find-field {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.find-bar .find-replace {
+  margin: 8px 0 0 31px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  gap: 6px;
+}
+.find-field {
+  flex: 1;
+  min-width: 0;
+  height: 31px;
+  margin-right: 3px;
+  padding: 0 8px;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel, var(--paper));
+  box-shadow: inset 0 1px 2px #00000008;
+}
+.find-field:focus-within {
+  background: var(--paper);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.find-bar input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.find-bar input:focus { outline: none; }
+.find-bar input::placeholder, .find-field > svg { color: var(--muted); }
+.find-bar span {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.find-bar button {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 5px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--body, var(--ink));
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.find-bar .find-replace button {
+  border: 1px solid var(--line);
+  padding: 0 9px;
+  font-size: 12px;
+  background: var(--paper);
+  box-shadow: 0 1px 2px #00000008;
+}
+.find-bar svg.lucide { width: 16px; height: 16px; }
+.find-bar .find-field svg { width: 14px; height: 14px; }
+.find-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.find-bar button:hover:enabled { color: var(--accent); background: var(--hover); }
+.find-bar button:disabled { opacity: .4; cursor: default; }
+.find-hit { background: rgba(239, 178, 37, .48); border-radius: 2px; }
+@media (prefers-reduced-transparency: reduce) {
+  .find-bar { background: var(--paper); }
+}
+@media (forced-colors: active) {
+  .find-bar input:focus { outline: 2px solid Highlight; }
+  .find-hit { color: HighlightText; background: Highlight; }
+}
+@media print {
+  .find-bar { display: none; }
+  .find-hit { background: transparent; }
+}

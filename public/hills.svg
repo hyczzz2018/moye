@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 200" fill="none">
+<defs>
+  <linearGradient id="fog" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#86ada3" stop-opacity=".52"/><stop offset="1" stop-color="#b5ccc4" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="water" x2="0" y2="1">
+    <stop stop-color="#468678" stop-opacity=".56"/><stop offset=".95" stop-color="#74a798" stop-opacity="0"/>
+  </linearGradient>
+</defs>
+<circle cx="169" cy="50" r="16.5" fill="#df9171" opacity=".66"/>
+<g fill="url(#fog)">
+  <path d="M-5 77Q7 72 17 70L35 64Q49 55 57 61L71 66Q80 66 89 73L105 80L129 77L170 64L182 67Q202 67 208 57L223 53Q237 42 249 49L270 44V148H-5Z"/>
+  <path d="M-2 91L12 89Q32 83 43 86L73 77Q94 69 110 76L149 89Q170 93 184 86L207 83L267 64V143H-2Z"/>
+  <path d="M0 112L38 109Q59 113 81 103Q115 94 151 99Q175 99 202 80L243 72L261 64V144H0Z"/>
+</g>
+<g fill="url(#water)">
+  <path d="M0 75Q12 80 26 83L43 90Q59 92 73 101L96 110Q109 117 134 119L161 129L0 146Z"/>
+  <path d="M0 105Q8 109 21 110Q44 112 61 126L95 133L0 147Z"/>
+  <path d="M262 96L251 100Q239 109 222 113L191 125L160 132L261 148Z"/>
+</g>
+<g stroke="#658f85" opacity=".55" stroke-width="1" stroke-linecap="round">
+  <path d="M76 139h38m-95 0h29m143-1h45m-136 6h33m-6 6h43m13-4h28m-175 9h32m26 6h58m9 9h26m-111 6h40" opacity=".52"/>
+  <path d="M88 41q7-1 10 4q1-6 8-8m4-10q5 0 7 3q2-5 7-6M72 53q5 0 6 3q2-5 6-5" stroke-width="1.3"/>
+</g>
+<path d="M139 138q14 3 26-1l-5 4h-17zM151 137l1-18q6 10 6 16z" fill="#598e80" opacity=".75"/>
+</svg>

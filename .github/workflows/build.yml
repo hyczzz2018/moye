@@ -1,0 +1,152 @@
+name: Build Moye installers
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            name: Windows x64
+            package: release/Moye-*-windows-x64-setup.exe
+          - runner: ubuntu-22.04
+            name: Linux amd64
+            package: release/Moye-*-linux-amd64.deb
+          - runner: macos-15
+            name: macOS Universal
+            package: release/Moye-*-universal.pkg
+
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Set up stable Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: rustup default stable
+
+      - name: Install GTK and WebKitGTK
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev desktop-file-utils libgdk-pixbuf2.0-bin
+
+      # The Rust binary embeds the production HTML at compile time.
+      - run: npm ci
+      - run: npm test
+      - run: npm run standalone
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build Windows or Linux application
+        if: runner.os != 'macOS'
+        run: cargo build --release --locked --manifest-path src-tauri/Cargo.toml
+
+      - name: Package Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "NSIS installation failed" }
+          New-Item -ItemType Directory -Path release -Force | Out-Null
+          Copy-Item -LiteralPath src-tauri/target/release/moye.exe -Destination release/Moye.exe
+          $loader = Get-Item -Path 'src-tauri/target/release/build/webview2-com-sys-*/out/x64/WebView2Loader.dll' |
+            Select-Object -First 1
+          if (-not $loader) { throw "Missing WebView2Loader.dll" }
+          Copy-Item -LiteralPath $loader.FullName -Destination release
+          ./scripts/package-windows.ps1
+
+      - name: Package Debian installer
+        if: runner.os == 'Linux'
+        run: |
+          install -Dm755 src-tauri/target/release/moye release/moye-linux-x64
+          bash scripts/package-linux.sh
+
+      - name: Package a universal macOS app with the system toolchain
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --locked --manifest-path src-tauri/Cargo.toml \
+            --target aarch64-apple-darwin --target x86_64-apple-darwin
+          version=$(node -p 'require("./package.json").version')
+          app="$RUNNER_TEMP/Moye.app"
+          icons="$RUNNER_TEMP/Moye.iconset"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$icons" release
+          binary="$app/Contents/MacOS/Moye"
+          lipo -create src-tauri/target/{aarch64,x86_64}-apple-darwin/release/moye -output "$binary"
+          lipo "$binary" -verify_arch x86_64 arm64
+          for size in 16 32 128 256 512; do
+            sips -z "$size" "$size" build/appicon.png --out "$icons/icon_${size}x${size}.png"
+            sips -z "$((size*2))" "$((size*2))" build/appicon.png --out "$icons/icon_${size}x${size}@2x.png"
+          done
+          iconutil -c icns "$icons" -o "$app/Contents/Resources/Moye.icns"
+          python3 - "$app/Contents/Info.plist" "$version" <<'PY'
+          import plistlib, sys
+          info = {
+              "CFBundleIdentifier": "com.moye.editor", "CFBundlePackageType": "APPL",
+              "CFBundleName": "Moye", "CFBundleDisplayName": "墨页",
+              "CFBundleExecutable": "Moye", "CFBundleIconFile": "Moye.icns",
+              "CFBundleVersion": sys.argv[2], "CFBundleShortVersionString": sys.argv[2],
+              "CFBundleDevelopmentRegion": "zh_CN", "CFBundleInfoDictionaryVersion": "6.0",
+              "LSMinimumSystemVersion": "11.0", "NSHighResolutionCapable": True,
+              "LSApplicationCategoryType": "public.app-category.productivity",
+              "NSPrincipalClass": "NSApplication",
+          }
+          with open(sys.argv[1], "wb") as output:
+              plistlib.dump(info, output)
+          PY
+          codesign --force --sign - "$app"
+          codesign --verify --strict --all-architectures "$app"
+          pkg="release/Moye-$version-universal.pkg"
+          pkgbuild --component "$app" --install-location /Applications \
+            --identifier com.moye.editor.pkg --version "$version" "$pkg"
+          pkgutil --payload-files "$pkg" | grep 'Moye.app/Contents/MacOS/Moye$'
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ matrix.package }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Create and verify the compressed macOS disk image
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./package.json").version')
+          dmg="release/Moye-$version-universal.dmg"
+          stage=$(mktemp -d "$RUNNER_TEMP/moye-dmg.XXXXXXXX")
+          ditto "$RUNNER_TEMP/Moye.app" "$stage/Moye.app"
+          ln -s /Applications "$stage/Applications"
+          hdiutil create -volname Moye -srcfolder "$stage" -fs HFS+ \
+            -format UDZO -imagekey zlib-level=9 "$dmg"
+          hdiutil verify "$dmg"
+          mount=$(mktemp -d "$RUNNER_TEMP/moye-volume.XXXXXXXX")
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$dmg"
+          trap 'hdiutil detach "$mount"' EXIT
+          test "$(readlink "$mount/Applications")" = /Applications
+          test -x "$mount/Moye.app/Contents/MacOS/Moye"
+          codesign --verify --strict --all-architectures "$mount/Moye.app"
+
+      - name: Upload macOS disk image
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          path: release/Moye-*-universal.dmg
+          archive: false
+          if-no-files-found: error

@@ -1,0 +1,46 @@
+# 墨页 Moye 0.2.0
+
+一个面向本地 Markdown 文档的轻量桌面编辑器。Rust 负责文件、窗口、原生对话框与打包，Wry 使用系统 WebView。编辑区域由 TypeScript、React 和 Tiptap 实现。
+
+![浅色和深色界面](docs/preview.png)
+
+## 使用
+
+本地打包后，安装包位于 `release/` 目录。也可以在 GitHub 的 [Build Moye installers](https://github.com/hyczzz2018/moye/actions/workflows/build.yml) 页面手动运行工作流，从运行结果的 **Artifacts** 中下载对应平台的安装包。
+
+- Windows 10/11 x64 使用 `Moye-0.2.0-windows-x64-setup.exe`，需要 Microsoft Edge WebView2。未使用商业代码签名。
+- macOS 11 及以上可打开 `Moye-0.2.0-universal.dmg`，将 `Moye.app` 拖入「应用程序」，然后推出镜像。也可使用 `Moye-0.2.0-universal.pkg`，两种安装包任选其一，均包含 Intel 和 Apple Silicon 版本。应用仅使用 ad-hoc 签名，未经 Apple Developer ID 签名或公证，Gatekeeper 可能阻止打开。建议使用更新过的系统 WebKit。
+- Ubuntu 22.04 及以上、Debian 12 及以上的 amd64 环境使用 `sudo apt install ./release/Moye-0.2.0-linux-amd64.deb`。需要 GTK 3 和 WebKitGTK 4.1。
+
+按 **F1** 或点击左下角的键盘图标可搜索快捷键。部分 Mac 键盘需要按 Fn。参考 [Typora 官方快捷键表](https://support.typora.io/Shortcut-Keys/)，实际以应用内显示为准。操作系统或输入法可能会先处理部分组合键。
+
+| 功能 | Windows / Linux | macOS |
+| --- | --- | --- |
+| 标题与正文 | Ctrl + 1–6、Ctrl + 0 | ⌘ 1–6、⌘ 0 |
+| 查找、替换 | Ctrl + F、Ctrl + H | ⌘ F、⌘ H |
+| 代码块 | Ctrl + Shift + K | ⌘ ⌥ C |
+| 表格 | Ctrl + T | ⌘ ⌥ T |
+| 引用 | Ctrl + Shift + Q | ⌘ ⌥ Q |
+| 插入链接 | Ctrl + K | ⌘ K |
+| 切换源码 | Ctrl + / | ⌘ / |
+| 切换侧栏 | Ctrl + Shift + L | ⌘ ⇧ L |
+| 专注、打字机 | F8、F9 | F8、F9 |
+| 快速打开 | Ctrl + P | ⌘ ⇧ O |
+
+源文件使用 UTF-8。复杂 HTML、YAML 等部分不支持的语法会进入源码模式。可视化编辑时列表标记和空行可能被规范化。公式块保留可编辑的 LaTeX 原文，暂不渲染。相对路径图片保留地址并显示占位文字，文档里的 HTTPS 图片会从对应站点加载。文件树按目录归组最近文件和当前文档的同级文本文件。
+
+## 本地开发
+
+需要 Node.js 22.12+、Rust stable 和对应平台的桌面依赖。Linux 构建环境可参考 `.github/workflows/build.yml`。
+
+```sh
+npm ci
+npm test
+npm run standalone
+cargo test --locked --manifest-path src-tauri/Cargo.toml
+cargo build --release --locked --manifest-path src-tauri/Cargo.toml
+```
+
+Rust 编译时会嵌入 `build/bin/Moye.html`。修改界面后可运行 `npm run desktop` 一次性重建网页和 Rust 程序。浏览器预览用 `npm run dev`，原生菜单、文件树和部分系统快捷键需要桌面端。
+
+打包入口是 `scripts/package-windows.ps1`、`scripts/package-linux.sh` 和 `scripts/package-macos.py`。在 Linux 或 WSL 下，用 macOS 打包脚本将两个架构的程序封装为 PKG，再运行 `python3 scripts/package-dmg.py` 生成并校验同版本的 DMG。所需工具见各脚本开头。手动触发的 GitHub Actions 工作流使用三个原生系统进行编译、测试与打包，macOS 会同时生成 PKG 和 DMG。

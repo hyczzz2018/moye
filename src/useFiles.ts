@@ -1,0 +1,161 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { basename, browserOpen, desktop, browserSave, type Note } from './files'
+import type { Request } from './Sidebar'
+import help from './welcome.md?raw'
+
+export const sample: Note = { path: '', text: help, sample: true }
+export type Tab = { id: number; note: Note; path: string; dirty: boolean; error?: string }
+const tab = (id: number, note: Note, error?: string): Tab => ({ id, note, path: note.path, dirty: false, error })
+export const tabName = (s: Tab) => s.path ? basename(s.path) : s.note.sample ? '使用指南.md' : '未命名.md'
+
+export function useTabs() {
+  const [tabs, setTabs] = useState<Tab[]>([])
+  const [active, activate] = useState(1)
+  const [recents, setRecents] = useState<string[]>([])
+  const [closing, setClosing] = useState<number>()
+  const [quitting, setQuitting] = useState(false)
+  const [busy, lock] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [zoom, setZoom] = useState(100)
+  const closed = useRef<string[]>([])
+  const serial = useRef(1)
+  const current = tabs.find(s => s.id === active)
+  const dirty = tabs.some(s => s.dirty)
+  const refresh = useCallback(() => { desktop?.Recent().then(setRecents).catch(() => {}) }, [])
+  useEffect(() => {
+    if (!desktop) return setTabs([tab(1, sample)])
+    desktop.StartupFile().then(note => setTabs([tab(1, note ?? sample)]))
+      .catch(error => setTabs([tab(1, sample, String(error))]))
+      .finally(refresh)
+  }, [refresh])
+
+  useEffect(() => {
+    void desktop?.SetDirty(dirty)
+    const check = (e: BeforeUnloadEvent) => {
+      if (!desktop && dirty) { e.preventDefault(); e.returnValue = true }
+    }
+    window.addEventListener('beforeunload', check)
+    return () => window.removeEventListener('beforeunload', check)
+  }, [dirty])
+  useEffect(() => {
+    if (!current) return
+    const title = (current.dirty ? '• ' : '') + tabName(current) + ' — 墨页'
+    document.title = title
+    if (desktop) window.ipc!.postMessage(JSON.stringify({ id: 0, cmd: 'title', title }))
+  }, [current])
+  useEffect(() => {
+    const close = () => { if (!busy) setQuitting(true) }
+    window.addEventListener('moye:close', close)
+    return () => window.removeEventListener('moye:close', close)
+  }, [busy])
+  useEffect(() => {
+    if (!quitting || busy || closing) return
+    const next = current?.dirty ? current : tabs.find(s => s.dirty)
+    if (!next) { void desktop?.Quit(); return }
+    activate(next.id)
+    setClosing(next.id)
+  }, [quitting, closing, busy, current, tabs])
+
+  const patch = useCallback((id: number, changes: Partial<Tab>) => {
+    setTabs(list => list.map(s => s.id === id ? { ...s, ...changes } : s))
+  }, [])
+  function add(note: Note, forceNew = false) {
+    const existing = tabs.find(t => (desktop && note.path && t.path === note.path) ||
+      (note.sample && t.note.sample && !t.path && !t.dirty))
+    if (existing) { activate(existing.id); return }
+    const next = tab(++serial.current, note)
+    const replace = !forceNew && current && !current.path && !current.dirty && (current.note.sample || note.path)
+    setTabs(list => replace ? list.map(s => s.id === active ? next : s) : [...list, next])
+    activate(next.id)
+    refresh()
+  }
+  function remove(id: number, path?: string) {
+    const index = tabs.findIndex(s => s.id === id)
+    if (index < 0) return
+    const file = path ?? tabs[index].path
+    if (file && desktop) {
+      void desktop.Close(file)
+      closed.current = [file, ...closed.current.filter(p => p !== file)].slice(0, 12)
+    }
+    const left = tabs.filter(s => s.id !== id)
+    setClosing(undefined)
+    if (!left.length && desktop) { void desktop.Quit(); return }
+    if (!left.length) left.push(tab(++serial.current, { path: '', text: '' }))
+    setTabs(left)
+    if (active === id) activate(left[Math.min(index, left.length - 1)].id)
+  }
+  function close(id = active) {
+    if (tabs.find(s => s.id === id)?.dirty) { activate(id); setClosing(id) }
+    else remove(id)
+  }
+  function step(direction: number) {
+    const index = tabs.findIndex(t => t.id === active)
+    activate(tabs[(index + direction + tabs.length) % tabs.length].id)
+  }
+  return {
+    tabs, active, activate, recents, closing, busy, lock, patch, add, step, close, remove, refresh,
+    fullscreen, setFullscreen, zoom, setZoom,
+    cancel: () => { setClosing(undefined); setQuitting(false) },
+    quit: () => setQuitting(true),
+    lastClosed: () => closed.current.find(p => !tabs.some(t => t.path === p))
+      ?? recents.find(p => !tabs.some(t => t.path === p)),
+  }
+}
+export type Tabs = ReturnType<typeof useTabs>
+
+export function useFiles(session: Tab, manager: Tabs, read: () => string, notify: (text: string) => void) {
+  const { note, id, path, dirty } = session
+  const name = tabName(session)
+  const saved = useRef(note.text)
+  const local = useRef(note.local)
+  const changed = useRef(false)
+  const locked = useRef(false)
+  function mark(value: boolean) {
+    if (changed.current !== value) {
+      changed.current = value
+      manager.patch(id, { dirty: value })
+    }
+  }
+  async function run(job: () => Promise<void>) {
+    if (locked.current || manager.busy) return
+    locked.current = true
+    manager.lock(true)
+    try { await job() }
+    catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        notify(error instanceof Error ? error.message : String(error))
+      }
+    } finally { locked.current = false; manager.lock(false) }
+  }
+  function save(saveAs = false, thenClose = false) {
+    return run(async () => {
+      const text = read()
+      const doc = desktop ? await desktop.Save(path, text, saveAs) : await browserSave(local.current, name, text, saveAs)
+      if (!doc) return
+      local.current = doc.local
+      saved.current = text
+      manager.patch(id, { path: doc.path })
+      mark(read() !== text)
+      manager.refresh()
+      if (thenClose && !changed.current) {
+        manager.remove(id, doc.path)
+      } else notify(desktop || doc.local?.handle ? '已保存到本地' : '已请求下载副本，请检查浏览器下载列表')
+    })
+  }
+  function request(action: Request) {
+    if (manager.busy) return
+    if (action === 'new' || action === 'tab') return manager.add({ path: '', text: '' }, action === 'tab')
+    if (action === 'sample') return manager.add(sample)
+    if (action === 'quit') return manager.quit()
+    if (typeof action === 'object') {
+      const open = manager.tabs.find(t => t.path === action.path)
+      if (open) return manager.activate(open.id)
+    }
+    void run(async () => {
+      const doc = action === 'open' ? await (desktop ? desktop.Open() : browserOpen())
+        : await desktop?.OpenRecent(action.path)
+      if (doc) manager.add(doc)
+    })
+  }
+  return { name, path, dirty, saved, mark, save, request, busy: manager.busy, recents: manager.recents }
+}

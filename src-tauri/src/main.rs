@@ -1,0 +1,329 @@
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
+mod dialog;
+mod files;
+
+use files::{DocStore, is_document};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{borrow::Cow, path::PathBuf};
+use tao::{
+    dpi::LogicalSize,
+    event::{Event, WindowEvent},
+    event_loop::{ControlFlow, EventLoopBuilder},
+    window::{Fullscreen, Window, WindowBuilder},
+};
+use wry::{NewWindowResponse, WebContext, WebViewBuilder, http::Response};
+
+// Only one immutable page is served, without a localhost server or filesystem access.
+const PAGE: &[u8] = include_bytes!("../../build/bin/Moye.html");
+const URL: &str = "moye://localhost/";
+
+#[derive(Deserialize, Debug)]
+struct Request {
+    id: u64,
+    #[serde(flatten)]
+    action: Action,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(tag = "cmd", rename_all = "snake_case")]
+enum Action {
+    Startup,
+    NewWindow,
+    Fullscreen,
+    Zoom {
+        value: f64,
+    },
+    Close {
+        path: String,
+    },
+    Siblings {
+        path: String,
+    },
+    Recent,
+    Open,
+    OpenRecent {
+        path: String,
+    },
+    Save {
+        path: String,
+        text: String,
+        save_as: bool,
+    },
+    Title {
+        title: String,
+    },
+    Dirty {
+        dirty: bool,
+    },
+    Quit,
+}
+
+struct App {
+    store: DocStore,
+    startup: Option<String>,
+    dirty: bool,
+    blank: bool,
+    siblings: Vec<String>,
+}
+
+fn path_string(path: PathBuf) -> Result<String, String> {
+    path.into_os_string()
+        .into_string()
+        .map_err(|_| "无效的文档路径".to_owned())
+}
+
+impl App {
+    fn handle(&mut self, action: Action, window: &Window) -> Result<Value, String> {
+        match action {
+            Action::Startup => {
+                if self.blank {
+                    return Ok(json!({"path":"","text":""}));
+                }
+                if let Some(path) = self.startup.take() {
+                    return Ok(json!(self.store.open(&path)?));
+                }
+            }
+            Action::NewWindow => {
+                let program = std::env::current_exe().map_err(|err| err.to_string())?;
+                std::process::Command::new(program)
+                    .arg("--blank")
+                    .spawn()
+                    .map_err(|err| format!("无法新建窗口：{err}"))?;
+            }
+            Action::Fullscreen => {
+                let fullscreen = window.fullscreen().is_none();
+                window.set_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));
+                return Ok(json!(fullscreen));
+            }
+            Action::Close { path } => self.store.close(&path),
+            Action::Siblings { path } => {
+                // Only list peer documents on explicit request, never traverse links or subdirectories.
+                self.siblings.clear();
+                if !self.store.opened(&path) {
+                    return Ok(json!([]));
+                }
+                let dir = std::path::Path::new(&path)
+                    .parent()
+                    .ok_or("文档目录不可用")?;
+                self.siblings = std::fs::read_dir(dir)
+                    .map_err(|err| err.to_string())?
+                    .filter_map(Result::ok)
+                    .filter(|entry| {
+                        entry.file_type().is_ok_and(|ft| ft.is_file())
+                            && !entry.file_name().to_string_lossy().starts_with('.')
+                    })
+                    .filter_map(|entry| entry.path().into_os_string().into_string().ok())
+                    .filter(|s| is_document(s))
+                    .collect();
+                self.siblings.sort();
+                return Ok(json!(self.siblings));
+            }
+            Action::Recent => return Ok(json!(self.store.recent())),
+            Action::Open => {
+                if let Some(path) = dialog::choose(window, None) {
+                    return Ok(json!(self.store.open(&path_string(path)?)?));
+                }
+            }
+            Action::OpenRecent { path } => {
+                if !self.store.recent().contains(&path) && !self.siblings.contains(&path) {
+                    return Err("请选择最近打开的文件".into());
+                }
+                return Ok(json!(self.store.open(&path)?));
+            }
+            Action::Save {
+                path,
+                text,
+                save_as,
+            } => {
+                let target = if path.is_empty() || save_as {
+                    let Some(mut file) = dialog::choose(window, Some(&path)) else {
+                        return Ok(Value::Null);
+                    };
+                    if file.extension().is_none() {
+                        file.set_extension("md");
+                        if file.exists()
+                            && !dialog::confirm(window, "添加 .md 扩展名后文件已存在。确定覆盖？")
+                        {
+                            return Ok(Value::Null);
+                        }
+                    }
+                    path_string(file)?
+                } else {
+                    path.clone()
+                };
+                let saved = match self.store.save(&path, &target, &text, false) {
+                    Err(reason) if reason == "CONFLICT" => {
+                        if !dialog::confirm(
+                            window,
+                            "原文件已被其他程序修改、移动或删除。确定用当前内容覆盖或重建？取消后可另存为。",
+                        ) {
+                            return Ok(Value::Null);
+                        }
+                        self.store.save(&path, &target, &text, true)?
+                    }
+                    result => result?,
+                };
+                return Ok(json!(saved));
+            }
+            Action::Title { title } => window.set_title(&title.replace('\0', "")),
+            Action::Dirty { dirty } => self.dirty = dirty,
+            Action::Quit | Action::Zoom { .. } => unreachable!(),
+        }
+        Ok(Value::Null)
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn native_menu() -> muda::Menu {
+    use muda::{Menu, PredefinedMenuItem as Item, Submenu};
+    let app = Submenu::with_items(
+        "Moye",
+        true,
+        &[
+            &Item::hide_others(Some("隐藏其他应用")),
+            &Item::separator(),
+            &Item::close_window(Some("关闭窗口")),
+        ],
+    )
+    .unwrap();
+    let edit = Submenu::with_items(
+        "编辑",
+        true,
+        &[
+            &Item::undo(Some("撤销")),
+            &Item::redo(Some("重做")),
+            &Item::separator(),
+            &Item::cut(Some("剪切")),
+            &Item::copy(Some("复制")),
+            &Item::paste(Some("粘贴")),
+            &Item::select_all(Some("全选")),
+        ],
+    )
+    .unwrap();
+    let menu = Menu::with_items(&[&app, &edit]).unwrap();
+    menu.init_for_nsapp();
+    menu
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let config = dirs::config_dir()
+        .ok_or("没有可用的用户配置目录")?
+        .join("com.moye.editor");
+    let profile = dirs::cache_dir()
+        .unwrap_or_else(|| config.clone())
+        .join("com.moye.editor")
+        .join("webview");
+    std::fs::create_dir_all(&profile)?;
+    let mut app = App {
+        store: DocStore::new(config),
+        startup: std::env::args_os()
+            .skip(1)
+            .filter_map(|p| p.into_string().ok())
+            .find(|s| !s.starts_with('-') && is_document(s)),
+        dirty: false,
+        blank: std::env::args_os().any(|arg| arg == "--blank"),
+        siblings: vec![],
+    };
+    let event_loop = EventLoopBuilder::<Request>::with_user_event().build();
+    let proxy = event_loop.create_proxy();
+    let builder = WindowBuilder::new()
+        .with_title("墨页")
+        .with_inner_size(LogicalSize::new(1200, 820))
+        .with_min_inner_size(LogicalSize::new(760, 520));
+    #[cfg(target_os = "windows")]
+    let builder = {
+        use tao::{platform::windows::IconExtWindows, window::Icon};
+        builder.with_window_icon(Icon::from_resource(1, None).ok())
+    };
+    let window = builder.build(&event_loop)?;
+    #[cfg(target_os = "macos")]
+    let menu = native_menu();
+    let mut context = WebContext::new(Some(profile));
+    let builder = WebViewBuilder::new_with_web_context(&mut context)
+        .with_custom_protocol("moye".into(), |_, request| {
+            if request.uri().path() == "/" {
+                Response::builder()
+                    .header("Content-Type", "text/html; charset=utf-8")
+                    .body(Cow::Borrowed(PAGE))
+                    .unwrap()
+            } else {
+                Response::builder()
+                    .status(404)
+                    .body(Cow::Owned(Vec::new()))
+                    .unwrap()
+            }
+        })
+        .with_navigation_handler(|url| {
+            matches!(
+                url.trim_end_matches('/'),
+                "moye://localhost"
+                    | "http://moye.localhost"
+                    | "https://moye.localhost"
+                    | "about:blank"
+            )
+        })
+        .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
+        .with_drag_drop_handler(|_| true)
+        .with_ipc_handler(move |request| {
+            if let Ok(message) = serde_json::from_str::<Request>(request.body()) {
+                let _ = proxy.send_event(message);
+            }
+        })
+        .with_url(URL);
+    #[cfg(target_os = "windows")]
+    let builder = {
+        use wry::WebViewBuilderExtWindows;
+        builder.with_browser_accelerator_keys(false)
+    };
+    #[cfg(not(target_os = "linux"))]
+    let web = builder.build(&window)?;
+    #[cfg(target_os = "linux")]
+    let web = {
+        use tao::platform::unix::WindowExtUnix;
+        use wry::WebViewBuilderExtUnix;
+        builder.build_gtk(window.default_vbox().unwrap())?
+    };
+
+    event_loop.run(move |event, _, flow| {
+        *flow = ControlFlow::Wait;
+        // Own the profile and menu for the entire native event loop.
+        let _ = &context;
+        #[cfg(target_os = "macos")]
+        let _ = &menu;
+        match event {
+            Event::WindowEvent {
+                event: WindowEvent::CloseRequested,
+                ..
+            } => {
+                if app.dirty {
+                    let _ = web.evaluate_script("window.dispatchEvent(new Event('moye:close'))");
+                } else {
+                    *flow = ControlFlow::Exit;
+                }
+            }
+            Event::UserEvent(Request { id, action }) => {
+                if matches!(action, Action::Quit) {
+                    *flow = ControlFlow::Exit;
+                    return;
+                }
+                let response = if let Action::Zoom { value } = action {
+                    web.zoom(value.clamp(0.7, 2.0))
+                        .map(|_| Value::Null)
+                        .map_err(|err| err.to_string())
+                } else {
+                    app.handle(action, &window)
+                };
+                if id > 0 {
+                    let (error, data) = match response {
+                        Ok(data) => (Value::Null, data),
+                        Err(error) => (Value::String(error), Value::Null),
+                    };
+                    let _ = web.evaluate_script(&format!("window.moyeReply({id},{error},{data})"));
+                }
+            }
+            _ => {}
+        }
+    })
+}
