@@ -6,7 +6,7 @@
 
 ## 使用
 
-本地打包后，安装包位于 `release/` 目录。也可以在 GitHub 的 [Build Moye installers](https://github.com/hyczzz2018/moye/actions/workflows/build.yml) 页面手动运行工作流，从运行结果的 **Artifacts** 中下载对应平台的安装包。
+本地打包后，安装包位于 `release/` 目录。有仓库写入权限的开发者可以手动运行 [Build Moye installers](https://github.com/hyczzz2018/moye/actions/workflows/build.yml) 工作流。工作流成功后，登录 GitHub 即可从运行结果的 **Artifacts** 中下载对应平台的安装包。
 
 - Windows 10/11 x64 使用 `Moye-0.2.0-windows-x64-setup.exe`，需要 Microsoft Edge WebView2。未使用商业代码签名。
 - macOS 11 及以上可打开 `Moye-0.2.0-universal.dmg`，将 `Moye.app` 拖入「应用程序」，然后推出镜像。也可使用 `Moye-0.2.0-universal.pkg`，两种安装包任选其一，均包含 Intel 和 Apple Silicon 版本。应用仅使用 ad-hoc 签名，未经 Apple Developer ID 签名或公证，Gatekeeper 可能阻止打开。建议使用更新过的系统 WebKit。
@@ -44,3 +44,7 @@ cargo build --release --locked --manifest-path src-tauri/Cargo.toml
 Rust 编译时会嵌入 `build/bin/Moye.html`。修改界面后可运行 `npm run desktop` 一次性重建网页和 Rust 程序。浏览器预览用 `npm run dev`，原生菜单、文件树和部分系统快捷键需要桌面端。
 
 打包入口是 `scripts/package-windows.ps1`、`scripts/package-linux.sh` 和 `scripts/package-macos.py`。在 Linux 或 WSL 下，用 macOS 打包脚本将两个架构的程序封装为 PKG，再运行 `python3 scripts/package-dmg.py` 生成并校验同版本的 DMG。所需工具见各脚本开头。手动触发的 GitHub Actions 工作流使用三个原生系统进行编译、测试与打包，macOS 会同时生成 PKG 和 DMG。
+
+## 开源许可
+
+墨页 Moye 采用 [Apache License 2.0](LICENSE)（`Apache-2.0`）。第三方依赖遵循各自的许可证。
