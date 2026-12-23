@@ -122,3 +122,30 @@
 .tiptap .selectedCell { background: var(--tint); }
 .tiptap img { max-width: 100%; height: auto; border-radius: 6px; }
 .tiptap .ProseMirror-selectednode { outline: 2px solid var(--accent); }
+
+.tiptap .diagram {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  margin: 1.25em 0;
+  padding: 6px;
+  min-width: 0;
+}
+.diagram-bar, .diagram-preview {
+  font: 13px/1.55 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  color: var(--muted);
+  cursor: default;
+  white-space: normal;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.diagram-bar { display: flex; align-items: center; padding: 1px 3px 1px 10px; }
+.diagram-bar span { margin-right: auto; font-weight: 550; letter-spacing: .02em; }
+.diagram-bar button { font-size: 12px; height: 27px; color: var(--strong); }
+.diagram-bar button:last-child { background: var(--tint); }
+.diagram-preview { padding: 15px 10px 21px; overflow: auto; text-align: center; }
+.tiptap .diagram-preview img { display: block; margin: auto; cursor: text; border-radius: 0; }
+.tiptap .diagram-preview.original img { max-width: none; }
+.tiptap .diagram pre { margin: 5px 0; padding: .8em 1em; }
+.tiptap .diagram pre code { color: var(--ink); }
+.diagram.has-error .diagram-preview { text-align: left; color: var(--strong); padding: 7px 12px; }

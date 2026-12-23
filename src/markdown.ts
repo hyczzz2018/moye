@@ -7,20 +7,26 @@ import { Image } from '@tiptap/extension-image'
 import { Link } from '@tiptap/extension-link'
 import { Placeholder } from '@tiptap/extension-placeholder'
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
+import { Plugin } from '@tiptap/pm/state'
 import { createLowlight } from 'lowlight'
 import bash from 'highlight.js/lib/languages/bash'
 import go from 'highlight.js/lib/languages/go'
 import java from 'highlight.js/lib/languages/java'
 import javascript from 'highlight.js/lib/languages/javascript'
 import json from 'highlight.js/lib/languages/json'
+import plaintext from 'highlight.js/lib/languages/plaintext'
 import python from 'highlight.js/lib/languages/python'
 import sql from 'highlight.js/lib/languages/sql'
 import typescript from 'highlight.js/lib/languages/typescript'
 import { MathBlock } from './marks'
+import { codeBlockView } from './diagramView'
+import { diagramKind } from './diagrams'
 
 export { insertMathBlock } from './marks'
 
-const lowlight = createLowlight({ bash, go, java, javascript, json, python, sql, typescript })
+const lowlight = createLowlight({ bash, go, java, javascript, json, python, sql, typescript, plaintext })
+// Avoid running every programming language detector on each diagram edit.
+lowlight.registerAlias('plaintext', ['mermaid', 'mmd', 'flow', 'flowchart'])
 
 // CommonMark requires angle brackets for destinations containing spaces.
 function destination(path = '', title = '') {
@@ -68,6 +74,24 @@ const MarkdownImage = Image.extend({
 }).configure({ inline: true, allowBase64: true })
 
 const MarkdownCodeBlock = CodeBlockLowlight.extend({
+  addNodeView() { return codeBlockView },
+  addProseMirrorPlugins() {
+    const editor = this.editor
+    return [new Plugin({
+      props: {
+        handlePaste(view, event, _slice, forcedPlain) {
+          if (forcedPlain) return false
+          const { $from, $to } = view.state.selection
+          if (!$from.sameParent($to) || $from.depth !== 1 || $from.parent.type.name !== 'paragraph') return false
+          const text = event.clipboardData?.getData('text/plain').trim().replace(/\r\n?/g, '\n')
+          if (!text || !editor.markdown || !/^(`{3,}|~{3,})[ \t]*(?:mermaid|mmd|flowchart|flow)\b[^\n]*\n[\s\S]*\n\1$/i.test(text)) return false
+          const blocks = editor.markdown.parse(text).content
+          if (!blocks?.length || !blocks.every(n => n.type === 'codeBlock' && diagramKind(n.attrs?.language))) return false
+          return editor.commands.insertContent(blocks)
+        },
+      },
+    }), ...(this.parent?.() ?? [])]
+  },
   parseMarkdown(token, helpers) {
     const content = token.text ? [helpers.createTextNode(token.text)] : []
     return helpers.createNode('codeBlock', { language: token.lang || null }, content)

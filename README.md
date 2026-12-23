@@ -1,4 +1,4 @@
-# 墨页 Moye 0.2.0
+# 墨页 Moye 0.3.0（开发版）
 
 一个面向本地 Markdown 文档的轻量桌面编辑器。Rust 负责文件、窗口、原生对话框与打包，Wry 使用系统 WebView。编辑区域由 TypeScript、React 和 Tiptap 实现。
 
@@ -8,7 +8,7 @@
 
 ## 使用
 
-从 [GitHub Releases](https://github.com/hyczzz2018/moye/releases/tag/v0.2.0) 下载适合自己系统的安装包。可用同页的 `SHA256SUMS.txt` 核对文件完整性。
+当前正式版为 [0.2.0](https://github.com/hyczzz2018/moye/releases/tag/v0.2.0)。图表预览从 0.3.0 开发版开始支持。正式版可用同页的 `SHA256SUMS.txt` 核对文件完整性。
 
 - Windows 10/11 x64 使用 `Moye-0.2.0-windows-x64-setup.exe`，需要 Microsoft Edge WebView2。未使用商业代码签名。
 - macOS 11 及以上可打开 `Moye-0.2.0-universal.dmg`，将 `Moye.app` 拖入「应用程序」，然后推出镜像。也可使用 `Moye-0.2.0-universal.pkg`，两种安装包任选其一，均包含 Intel 和 Apple Silicon 版本。应用仅使用 ad-hoc 签名，未经 Apple Developer ID 签名或公证，Gatekeeper 可能阻止打开。建议使用更新过的系统 WebKit。
@@ -30,6 +30,24 @@
 | 快速打开 | Ctrl + P | ⌘ ⇧ O |
 
 源文件使用 UTF-8。复杂 HTML、YAML 等部分不支持的语法会进入源码模式。可视化编辑时列表标记和空行可能被规范化。公式块保留可编辑的 LaTeX 原文，暂不渲染。相对路径图片保留地址并显示占位文字，文档里的 HTTPS 图片会从对应站点加载。文件树按目录归组最近文件和当前文档的同级文本文件。
+
+## 图表预览
+
+在普通段落中点工具栏的「插入图表」，可选择 Mermaid 流程图、时序图或传统流程图。也可以直接粘贴完整的图表代码块，或用墨页打开[示例文档](docs/diagrams.md)。
+
+```mermaid
+flowchart LR
+    A([开始]) --> B{检查通过？}
+    B -->|是| C([完成])
+    B -->|否| D[修改]
+    D --> B
+```
+
+编辑模式下，点击图形或「编辑源码」即可修改，预览随输入更新。点「完成」收起图表源码。源码模式和保存的 Markdown 文件保留代码块。语法错误时可以直接修改原文。
+
+- `mermaid`、`mmd` 使用内置的 Mermaid 13 离线绘图，支持流程图、时序图、类图、状态图、甘特图、饼图和思维导图等。
+- `flow`、`flowchart` 支持常见的 flowchart.js 节点定义、连线、条件分支和循环，也可使用 Mermaid 的 `graph` 或 `flowchart` 写法。传统流程图的自定义样式、连线方向提示和超链接只保存在源码中。
+- 图表以静态图片显示，单图最多 50,000 个字符。渲染需要支持 Web Worker 的现代系统 WebView。
 
 ## 本地开发
 
