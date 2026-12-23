@@ -6,7 +6,7 @@
 
 ### 新增
 
-- 0.3.0 开发版在 Windows、macOS 和 Linux 的编辑模式中支持离线渲染 Mermaid 图表和常用的 `flow`、`flowchart` 流程图语法。支持浅色、深色主题和大图原始尺寸查看。
+- 0.3.0 开发版在 Windows、macOS 和 Linux 的编辑模式中支持离线渲染 Mermaid 图表和常用的 `flow`、`flowchart` 流程图语法。支持浅色、深色主题和大图原始尺寸查看。[PR #2](https://github.com/hyczzz2018/moye/pull/2)
 - 工具栏可插入流程图和时序图模板。也可以粘贴完整的图表代码块，点击图形编辑源码并查看实时预览。语法错误时保留源码并提示原因。[查看示例](docs/diagrams.md)
 
 ## 0.2.0（2026-12-23）
