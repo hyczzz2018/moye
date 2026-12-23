@@ -16,7 +16,9 @@ AllowSkipFiles off
 
 Name "${PRODUCT}"
 BrandingText "${PRODUCT} ${VERSION}"
-OutFile "${RELEASE_DIR}/Moye-${VERSION}-windows-x64-setup.exe"
+; Use the host's native release path for both Windows and WSL makensis.
+!cd "${RELEASE_DIR}"
+OutFile "Moye-${VERSION}-windows-x64-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Moye"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=2052 "ProductName" "${PRODUCT}"
@@ -61,10 +63,10 @@ Section "${PRODUCT}（必选）" MainSection
   SectionIn RO
   SetRegView 64
   SetOutPath "$INSTDIR"
-  File "/oname=Moye.exe" "${RELEASE_DIR}/Moye.exe"
-  File "/oname=WebView2Loader.dll" "${RELEASE_DIR}/WebView2Loader.dll"
-  !if /FileExists "${RELEASE_DIR}/libwinpthread-1.dll"
-    File "/oname=libwinpthread-1.dll" "${RELEASE_DIR}/libwinpthread-1.dll"
+  File "Moye.exe"
+  File "WebView2Loader.dll"
+  !if /FileExists "libwinpthread-1.dll"
+    File "libwinpthread-1.dll"
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "WinPthread" 1
   !endif
   WriteUninstaller "$INSTDIR\Uninstall.exe"
