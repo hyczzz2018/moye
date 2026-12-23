@@ -1,4 +1,4 @@
-# 墨页 Moye 0.3.0（开发版）
+# 墨页 Moye 0.3.0
 
 一个面向本地 Markdown 文档的轻量桌面编辑器。Rust 负责文件、窗口、原生对话框与打包，Wry 使用系统 WebView。编辑区域由 TypeScript、React 和 Tiptap 实现。
 
@@ -8,11 +8,11 @@
 
 ## 使用
 
-当前正式版为 [0.2.0](https://github.com/hyczzz2018/moye/releases/tag/v0.2.0)。图表预览从 0.3.0 开发版开始支持。正式版可用同页的 `SHA256SUMS.txt` 核对文件完整性。
+当前正式版为 [0.3.0](https://github.com/hyczzz2018/moye/releases/tag/v0.3.0)。可用发布页的 `SHA256SUMS.txt` 核对文件完整性。
 
-- Windows 10/11 x64 使用 `Moye-0.2.0-windows-x64-setup.exe`，需要 Microsoft Edge WebView2。未使用商业代码签名。
-- macOS 11 及以上可打开 `Moye-0.2.0-universal.dmg`，将 `Moye.app` 拖入「应用程序」，然后推出镜像。也可使用 `Moye-0.2.0-universal.pkg`，两种安装包任选其一，均包含 Intel 和 Apple Silicon 版本。应用仅使用 ad-hoc 签名，未经 Apple Developer ID 签名或公证，Gatekeeper 可能阻止打开。建议使用更新过的系统 WebKit。
-- Ubuntu 22.04 及以上、Debian 12 及以上的 amd64 环境，在下载目录中运行 `sudo apt install ./Moye-0.2.0-linux-amd64.deb`。需要 GTK 3 和 WebKitGTK 4.1。
+- Windows 10/11 x64 使用 `Moye-0.3.0-windows-x64-setup.exe`，需要 Microsoft Edge WebView2。未使用商业代码签名。
+- macOS 11 及以上可打开 `Moye-0.3.0-universal.dmg`，将 `Moye.app` 拖入「应用程序」，然后推出镜像。也可使用 `Moye-0.3.0-universal.pkg`，两种安装包任选其一，均包含 Intel 和 Apple Silicon 版本。应用仅使用 ad-hoc 签名，未经 Apple Developer ID 签名或公证，Gatekeeper 可能阻止打开。建议使用更新过的系统 WebKit。
+- Ubuntu 22.04 及以上、Debian 12 及以上的 amd64 环境，在下载目录中运行 `sudo apt install ./Moye-0.3.0-linux-amd64.deb`。需要 GTK 3 和 WebKitGTK 4.1。
 
 按 **F1** 或点击左下角的键盘图标可搜索快捷键。部分 Mac 键盘需要按 Fn。参考 [Typora 官方快捷键表](https://support.typora.io/Shortcut-Keys/)，实际以应用内显示为准。操作系统或输入法可能会先处理部分组合键。
 
