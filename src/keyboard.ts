@@ -1,3 +1,4 @@
+import { copyText } from './clipboard'
 import type { Editor } from '@tiptap/core'
 import { useEffect } from 'react'
 import { actionFor, nativeKeys, searchKeys } from './shortcuts'
@@ -8,26 +9,6 @@ import { insertMathBlock } from './markdown'
 type Options = {
   editor: Editor; active: boolean; source: HTMLTextAreaElement | null
   busy: boolean; run: (id: string) => boolean; notify: (message: string) => void
-}
-
-function copyText(text: string, notify: Options['notify']) {
-  if (!text) { notify('请先选择要复制的内容'); return }
-  // Use the browser's trusted copy event while the key is still pressed.
-  let copied = false
-  const write = (event: ClipboardEvent) => {
-    if (!event.clipboardData) return
-    event.preventDefault()
-    event.stopImmediatePropagation()
-    event.clipboardData.setData('text/plain', text)
-    copied = true
-  }
-  document.addEventListener('copy', write, true)
-  try { document.execCommand?.('copy') } catch { /* fall through */ }
-  finally { document.removeEventListener('copy', write, true) }
-  if (copied) { notify('已复制 Markdown'); return }
-  if (navigator.clipboard?.writeText) {
-    void navigator.clipboard.writeText(text).then(() => notify('已复制 Markdown'), () => notify('无法访问剪贴板'))
-  } else notify('无法访问剪贴板')
 }
 
 export function useKeyboard({ editor, active, source, busy, run, notify }: Options) {

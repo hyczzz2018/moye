@@ -32,7 +32,7 @@ it('keeps preview markup out of Markdown, history and the document model', () =>
   const pre = dom.querySelector('pre')!
   expect(pre.hidden).toBe(true)
   expect(dom.querySelector('img')?.src).toMatch(/^data:image\/svg\+xml/)
-  expect(dom.querySelector('svg')).toBeNull()
+  expect(dom.querySelector('.diagram-canvas svg')).toBeNull()
   expect(editor.can().undo()).toBe(false)
   editor.commands.setTextSelection(3)
   expect(pre.hidden).toBe(false)
@@ -87,4 +87,74 @@ it('pastes a complete fenced diagram as one code block and leaves ordinary paste
   expect(dom.querySelectorAll('.diagram')).toHaveLength(1)
   expect(editor.state.doc.firstChild?.textContent).toBe('graph TD\n A-->B')
   expect(paste('~~~flow\nA-->B\n~~~')).toBeFalsy()
+})
+
+function diagramControls(dom: HTMLElement) {
+  const canvas = dom.querySelector<HTMLElement>('.diagram-canvas')!
+  Object.defineProperties(canvas, { clientWidth: { value: 700 }, clientHeight: { value: 300 } })
+  const image = canvas.querySelector('img')!
+  const button = (title: string) => dom.querySelector<HTMLButtonElement>('button[title="' + title + '"]')!
+  button('重置视图').click()
+  return { canvas, image, button }
+}
+
+it('zooms and pans each diagram independently without changing Markdown or history', () => {
+  const input = '~~~mermaid\ngraph LR\nA-->B\n~~~\n\n~~~flow\na=>start: 开始\n~~~'
+  const dom = open(input)
+  const original = { node: editor.state.doc, text: input }
+  const [first, second] = Array.from(dom.querySelectorAll<HTMLElement>('.diagram'), diagramControls)
+  expect(first.image.style.width).toBe('220px')
+  first.button('放大图表').click()
+  expect(first.image.style.width).toBe('275px')
+  for (const direction of ['左', '上', '右', '下']) {
+    const previous = first.image.style.transform
+    first.button('向' + direction + '移动').click()
+    expect(first.image.style.transform).not.toBe(previous)
+  }
+  expect(second.image.style.width).toBe('220px')
+  second.button('缩小图表').click()
+  expect(second.image.style.width).toBe('176px')
+  first.button('重置视图').click()
+  expect(first.image.style.width).toBe('220px')
+  expect(first.image.style.transform).toContain('translate(0px, 0px)')
+  expect(requestDiagram).toHaveBeenCalledTimes(2)
+  expect(editor.can().undo()).toBe(false)
+  expect(richText(editor, original)).toBe(input)
+})
+
+it('leaves page scrolling alone and zooms around the pointer with Ctrl or Command', () => {
+  const { canvas, image, button } = diagramControls(open('~~~flowchart\nA-->B\n~~~'))
+  const wheel = (options: WheelEventInit) => canvas.dispatchEvent(new WheelEvent('wheel', {
+    cancelable: true, clientX: 25, clientY: 50, deltaY: -100, ...options,
+  }))
+  expect(wheel({})).toBe(true)
+  expect(image.style.width).toBe('220px')
+  expect(wheel({ ctrlKey: true })).toBe(false)
+  expect(parseFloat(image.style.width)).toBeGreaterThan(220)
+  expect(image.style.transform).not.toContain('translate(0px, 0px)')
+  expect(wheel({ metaKey: true, deltaY: 100 })).toBe(false)
+  expect(parseFloat(image.style.width)).toBeCloseTo(220)
+  for (const title of ['放大图表', '缩小图表']) {
+    for (let i = 0; i < 30; i++) button(title).click()
+    expect(button(title).disabled).toBe(true)
+  }
+  button('重置视图').click()
+  expect(image.style.width).toBe('220px')
+})
+
+it('copies only the current chart source, including recent edits', () => {
+  const dom = open('~~~mermaid\ngraph TD\nA-->B\n~~~')
+  const { button } = diagramControls(dom)
+  editor.commands.insertContentAt(editor.state.doc.content.size - 1, '-->C')
+  const setData = vi.fn()
+  const copy = () => {
+    const event = new Event('copy', { cancelable: true })
+    Object.defineProperty(event, 'clipboardData', { value: { setData } })
+    document.dispatchEvent(event)
+  }
+  Object.defineProperty(document, 'execCommand', { configurable: true, value: copy })
+  try {
+    button('复制图表源码').click()
+    expect(setData).toHaveBeenCalledWith('text/plain', 'graph TD\nA-->B-->C')
+  } finally { Reflect.deleteProperty(document, 'execCommand') }
 })
