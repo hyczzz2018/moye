@@ -7,7 +7,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$version = '0.3.0'
+$version = '0.3.1'
 $app = Join-Path $ReleaseDir 'Moye.exe'
 if (-not (Test-Path -LiteralPath $app -PathType Leaf)) {
     throw "Missing $app. Build the Windows x64 Rust release first."

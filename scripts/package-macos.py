@@ -22,7 +22,7 @@ from PIL import Image
 
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 APP_ID = "com.moye.editor"
 PKG_ID = APP_ID + ".pkg"
 DEFAULT_OUTPUT = ROOT / "release" / f"Moye-{VERSION}-universal.pkg"

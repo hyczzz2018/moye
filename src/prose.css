@@ -123,14 +123,7 @@
 .tiptap img { max-width: 100%; height: auto; border-radius: 6px; }
 .tiptap .ProseMirror-selectednode { outline: 2px solid var(--accent); }
 
-.tiptap .diagram {
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--paper);
-  margin: 1.25em 0;
-  padding: 6px;
-  min-width: 0;
-}
+.tiptap .diagram { position: relative; margin: 1.25em 0; min-width: 0; }
 .diagram-bar, .diagram-preview {
   font: 13px/1.55 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
   color: var(--muted);
@@ -139,13 +132,42 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.diagram-bar { display: flex; align-items: center; padding: 1px 3px 1px 10px; }
-.diagram-bar span { margin-right: auto; font-weight: 550; letter-spacing: .02em; }
-.diagram-bar button { font-size: 12px; height: 27px; color: var(--strong); }
-.diagram-bar button:last-child { background: var(--tint); }
-.diagram-preview { padding: 15px 10px 21px; overflow: auto; text-align: center; }
-.tiptap .diagram-preview img { display: block; margin: auto; cursor: text; border-radius: 0; }
-.tiptap .diagram-preview.original img { max-width: none; }
+.diagram-bar { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.diagram-bar.compact { position: absolute; top: 0; left: 0; z-index: 1; }
+.diagram-bar span { font-weight: 550; }
+.diagram-bar button { font-size: 12px; height: 27px; color: var(--strong); background: var(--tint); }
+.diagram-preview { min-height: 38px; text-align: center; }
+.diagram-preview > [role=status] { display: block; padding-top: 8px; }
+.diagram-bar.compact + pre + .diagram-preview > [role=status] { padding-top: 36px; }
+.diagram-viewer { position: relative; padding: 40px 4px 8px; }
+.diagram-actions { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: 8px; }
+.diagram-preview button {
+  width: 32px; height: 32px; padding: 0; color: var(--ink); background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); border-radius: 6px;
+}
+.diagram-preview button:hover:enabled { background: var(--tint); color: var(--strong); }
+.diagram-actions button { color: var(--muted); }
+.diagram-preview svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.diagram-canvas {
+  position: relative; overflow: hidden; cursor: grab; touch-action: none;
+  width: 100%; min-height: 160px; max-height: min(65vh, var(--natural-height));
+}
+.diagram-canvas:active { cursor: grabbing; }
+.tiptap .diagram-canvas img { position: absolute; top: 50%; left: 50%; max-width: none; border-radius: 0; }
+.diagram-pad {
+  display: grid; grid-template-columns: repeat(3, 30px); gap: 3px;
+  position: absolute; right: 4px; bottom: 8px;
+}
+.diagram-pad button { height: 30px; width: 30px; }
+.diagram-pad button:first-child, .diagram-pad button:nth-child(6) { grid-column: 2; }
+.diagram-dialog { width: 96vw; height: 94vh; padding: 12px; overflow: hidden; }
+.diagram-dialog .diagram-viewer { height: 100%; }
+.diagram-dialog .diagram-canvas { height: 100%; max-height: none; min-height: 0; }
+@media (hover: hover) {
+  .diagram-bar.compact, .diagram-actions, .diagram-pad { opacity: 0; transition: opacity .12s; }
+  .diagram:is(:hover, :focus-within) :is(.diagram-bar, .diagram-actions, .diagram-pad),
+  .diagram-dialog[open] :is(.diagram-actions, .diagram-pad) { opacity: 1; }
+}
 .tiptap .diagram pre { margin: 5px 0; padding: .8em 1em; }
 .tiptap .diagram pre code { color: var(--ink); }
 .diagram.has-error .diagram-preview { text-align: left; color: var(--strong); padding: 7px 12px; }

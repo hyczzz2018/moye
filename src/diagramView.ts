@@ -1,4 +1,5 @@
 import type { NodeViewRenderer } from '@tiptap/core'
+import { diagramZoom } from './diagramZoom'
 import { diagramKind } from './diagrams'
 import { requestDiagram } from './diagramQueue'
 
@@ -23,11 +24,7 @@ export const codeBlockView: NodeViewRenderer = ({ node, editor, getPos }) => {
   title.textContent = kind === 'flow' ? '流程图' : 'Mermaid'
   const edit = document.createElement('button')
   edit.type = 'button'
-  const zoom = document.createElement('button')
-  zoom.type = 'button'
-  zoom.textContent = '原始大小'
-  zoom.hidden = true
-  bar.append(title, zoom, edit)
+  bar.append(title)
   const preview = document.createElement('div')
   preview.className = 'diagram-preview'
   preview.contentEditable = 'false'
@@ -38,7 +35,9 @@ export const codeBlockView: NodeViewRenderer = ({ node, editor, getPos }) => {
   image.alt = title.textContent + '预览'
   image.draggable = false
   image.hidden = true
-  preview.append(status, image)
+  preview.append(status)
+  const zoom = diagramZoom(preview, image, () => node.textContent)
+  bar.append(edit)
   dom.append(bar, pre, preview)
 
   let editing = !node.textContent.trim()
@@ -55,6 +54,7 @@ export const codeBlockView: NodeViewRenderer = ({ node, editor, getPos }) => {
     edit.textContent = failed ? '定位源码' : editing ? '完成' : '编辑源码'
     edit.setAttribute('aria-expanded', String(!pre.hidden))
     dom.classList.toggle('has-error', failed)
+    bar.classList.toggle('compact', pre.hidden)
   }
   function editSource() {
     const pos = getPos()
@@ -70,10 +70,6 @@ export const codeBlockView: NodeViewRenderer = ({ node, editor, getPos }) => {
     edit.focus({ preventScroll: true })
   }
   image.onclick = editSource
-  zoom.onclick = () => {
-    const original = preview.classList.toggle('original')
-    zoom.textContent = original ? '适应宽度' : '原始大小'
-  }
   function selection() {
     const inside = editor.state.selection.$head.parent === node
     if (editing === inside || dom.closest('[hidden]')) return
@@ -84,7 +80,8 @@ export const codeBlockView: NodeViewRenderer = ({ node, editor, getPos }) => {
 
   function error(message: string) {
     failed = true
-    image.hidden = zoom.hidden = true
+    image.hidden = true
+    zoom.hide()
     status.hidden = false
     status.textContent = message
     controls()
@@ -104,19 +101,13 @@ export const codeBlockView: NodeViewRenderer = ({ node, editor, getPos }) => {
         failed = false
         status.hidden = true
         image.hidden = false
-        image.width = Math.ceil(result.width)
-        resize()
+        zoom.show(result.width, result.height)
         // An SVG image has no script execution or access to the editor DOM.
         image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(result.svg)
         controls()
       })
     }, delay)
   }
-  function resize() {
-    zoom.hidden = image.hidden || Number(image.getAttribute('width')) <= preview.clientWidth - 20
-  }
-  const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize)
-  size?.observe(preview)
   function syncTheme() {
     const value = app?.classList.contains('dark') ?? false
     if (dark !== value) {
@@ -163,7 +154,7 @@ export const codeBlockView: NodeViewRenderer = ({ node, editor, getPos }) => {
       clearTimeout(timer)
       cancel?.()
       observer?.disconnect()
-      size?.disconnect()
+      zoom.destroy()
       theme.disconnect()
       editor.off('selectionUpdate', selection)
     },
