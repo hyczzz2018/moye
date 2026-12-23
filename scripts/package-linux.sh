@@ -7,7 +7,7 @@ export LC_ALL=C
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 release_dir="${1:-$root/release}"
-version=0.2.0
+version=0.3.0
 binary="$release_dir/moye-linux-x64"
 icon="$root/build/appicon.png"
 output="$release_dir/Moye-$version-linux-amd64.deb"

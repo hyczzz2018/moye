@@ -20,13 +20,17 @@ if (!script || !sheet || !policy || (html.match(/<script\b/gi) ?? []).length !==
 }
 
 // Escape HTML parser delimiters before hashing the exact UTF-8 script text.
-const js = inlineImages(read(script[1])).replace(/<(?=!--|\/?script\b)/gi, '\\x3c')
+const notices = ['LICENSE', 'THIRD_PARTY_NOTICES'].map(file =>
+  readFileSync(new URL('../node_modules/mermaid/' + file, import.meta.url), 'utf8').replace(/\r\n?/g, '\n'),
+).join('\n')
+const js = inlineImages(read(script[1])).replace(/<(?=!--|\/?script\b)/gi, '\\x3c') +
+  '\n/*! Mermaid\n' + notices.replaceAll('*/', '* /') + '\n*/'
 const css = inlineImages(read(sheet[1]))
 if (/<\/style\b|@import\b|url\((?!["']?data:)/i.test(css) || /\bimport\s*\(|\/assets\//.test(js)) {
   throw new Error('构建中还有未内联的资源，请检查分包和样式表。')
 }
 const hash = createHash('sha256').update(js).digest('base64')
-const csp = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data: https:; base-uri 'none'; form-action 'none'`
+const csp = `default-src 'none'; script-src 'sha256-${hash}'; worker-src blob:; style-src 'unsafe-inline'; img-src data: https:; base-uri 'none'; form-action 'none'`
 // Use callbacks so that JS regex replacement tokens such as $& remain literal.
 const output = html
   .replace(policy[0], () => `<meta http-equiv="Content-Security-Policy" content="${csp}">`)

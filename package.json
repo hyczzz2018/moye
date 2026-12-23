@@ -1,7 +1,7 @@
 {
   "name": "moye",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "Apache-2.0",
   "description": "墨页 · 轻量 Markdown 编辑器",
   "type": "module",
@@ -29,6 +29,7 @@
     "highlight.js": "^11.11.1",
     "lowlight": "^3.3.0",
     "lucide-react": "^0.577.0",
+    "mermaid": "13.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

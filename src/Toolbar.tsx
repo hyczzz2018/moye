@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { useEditorState, type Editor } from '@tiptap/react'
 import {
   Bold, ChevronDown, Code, Italic, Link2, List, ListChecks, ListOrdered, Minus, Plus,
-  Quote, Redo2, Search, SquareCode, Strikethrough, Table2, Undo2, Trash2, Unlink2, Underline, Image,
+  Quote, Redo2, Search, SquareCode, Strikethrough, Table2, Undo2, Trash2, Unlink2, Underline, Image, Workflow,
 } from 'lucide-react'
 import { Modal, Popover, Tool } from './ui'
 import { hint } from './shortcuts'
+import { templates } from './diagrams'
 
 export function LinkDialog({ editor, close }: { editor: Editor; close: () => void }) {
   const existing = editor.getAttributes('link').href as string | undefined
@@ -44,7 +45,7 @@ export function LinkDialog({ editor, close }: { editor: Editor; close: () => voi
 
 const levels = [1, 2, 3, 4, 5, 6] as const
 export function Toolbar({ editor, find, insert }: { editor: Editor; find: () => void; insert: (type:'link' | 'image') => void }) {
-  const [menu, setMenu] = useState<'heading' | 'table' | null>(null)
+  const [menu, setMenu] = useState<'heading' | 'table' | 'diagram' | null>(null)
   const close = () => setMenu(null)
   const state = useEditorState({
     editor,
@@ -54,10 +55,18 @@ export function Toolbar({ editor, find, insert }: { editor: Editor; find: () => 
       code: e.isActive('code'), link: e.isActive('link'),
       bullet: e.isActive('bulletList'), ordered: e.isActive('orderedList'), task: e.isActive('taskList'),
       quote: e.isActive('blockquote'), block: e.isActive('codeBlock'), table: e.isActive('table'),
+      canInsertDiagram: e.state.selection.empty && e.state.selection.$from.depth === 1 && !e.state.selection.$from.parent.type.spec.code,
       undo: e.can().undo(), redo: e.can().redo(),
     }),
   })
   const command = () => editor.chain().focus()
+  function diagram(template: keyof typeof templates) {
+    if (state.canInsertDiagram) command().insertContent({
+      type: 'codeBlock', attrs: { language: template === 'flow' ? 'flow' : 'mermaid' },
+      content: [{ type: 'text', text: templates[template] }],
+    }).run()
+    close()
+  }
   return <div className="toolbar" role="toolbar" aria-label="文本格式">
     <Tool className="optional" icon={Undo2} title={'撤销 · ' + hint('undo')} disabled={!state.undo} action={() => command().undo().run()} />
     <Tool className="optional" icon={Redo2} title={'重做 · ' + hint('redo')} disabled={!state.redo} action={() => command().redo().run()} />
@@ -88,6 +97,15 @@ export function Toolbar({ editor, find, insert }: { editor: Editor; find: () => 
     <span className="sep" />
     <Tool icon={Quote} title={'引用 · ' + hint('quote')} active={state.quote} action={() => command().toggleBlockquote().run()} />
     <Tool icon={SquareCode} title={'代码块 · ' + hint('fence')} active={state.block} action={() => command().toggleCodeBlock().run()} />
+    <div className="anchor">
+      <Tool icon={Workflow} title="插入图表" disabled={!state.canInsertDiagram}
+        action={() => setMenu(menu === 'diagram' ? null : 'diagram')} />
+      {menu === 'diagram' && <Popover close={close}>
+        <button onClick={() => diagram('flowchart')}>流程图<kbd>Mermaid</kbd></button>
+        <button onClick={() => diagram('sequence')}>时序图<kbd>Mermaid</kbd></button>
+        <button onClick={() => diagram('flow')}>传统流程图<kbd>flow</kbd></button>
+      </Popover>}
+    </div>
     <div className="anchor">
       <Tool icon={Table2} title={state.table ? '编辑表格' : '插入表格 · ' + hint('table')} active={state.table} action={() => {
         if (state.table) setMenu(menu === 'table' ? null : 'table')

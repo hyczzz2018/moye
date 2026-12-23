@@ -10,5 +10,7 @@ export default defineConfig({
         .replace(' ws://127.0.0.1:* ws://localhost:*', '')
     },
   }],
+  // The desktop page has no external scripts, including worker chunks.
+  worker: { rollupOptions: { output: { inlineDynamicImports: true } } },
   build: { target: 'es2022', chunkSizeWarningLimit: 1100 },
 })
