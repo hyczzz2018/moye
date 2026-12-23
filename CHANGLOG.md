@@ -4,6 +4,10 @@
 
 ## 未发布
 
+## 0.3.1（2026-12-23）
+
+[下载安装包与 SHA-256 校验文件](https://github.com/hyczzz2018/moye/releases/tag/v0.3.1) · [Windows 和 Linux 构建](https://github.com/hyczzz2018/moye/actions/runs/51307481747) · [macOS 通用版构建](https://github.com/hyczzz2018/moye/actions/runs/51311004019)
+
 ### 改进
 
 - Mermaid 和传统流程图支持独立缩放、拖动、四向平移和一键复位。长图默认完整显示，展开查看后按 `Esc` 返回原视图。可一键复制图表源码。查看操作不会改动 Markdown，无需迁移文档。[PR #3](https://github.com/hyczzz2018/moye/pull/3)
