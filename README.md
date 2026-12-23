@@ -2,17 +2,17 @@
 
 一个面向本地 Markdown 文档的轻量桌面编辑器。Rust 负责文件、窗口、原生对话框与打包，Wry 使用系统 WebView。编辑区域由 TypeScript、React 和 Tiptap 实现。
 
-[版本更新日志](CHANGLOG.md) · [智能体协作规则](AGENTS.md)
+[下载最新正式版](https://github.com/hyczzz2018/moye/releases/latest) · [版本更新日志](CHANGLOG.md) · [智能体协作规则](AGENTS.md)
 
 ![浅色和深色界面](docs/preview.png)
 
 ## 使用
 
-每当 PR 合入 `develop`，GitHub Actions 会自动测试并构建 Windows、Linux 和 macOS 安装包。登录 GitHub 后，打开 [Build Moye installers](https://github.com/hyczzz2018/moye/actions/workflows/build.yml)，选择成功的运行记录，即可从 **Artifacts** 下载安装包。本地打包的文件位于 `release/` 目录。
+从 [GitHub Releases](https://github.com/hyczzz2018/moye/releases/tag/v0.2.0) 下载适合自己系统的安装包。可用同页的 `SHA256SUMS.txt` 核对文件完整性。
 
 - Windows 10/11 x64 使用 `Moye-0.2.0-windows-x64-setup.exe`，需要 Microsoft Edge WebView2。未使用商业代码签名。
 - macOS 11 及以上可打开 `Moye-0.2.0-universal.dmg`，将 `Moye.app` 拖入「应用程序」，然后推出镜像。也可使用 `Moye-0.2.0-universal.pkg`，两种安装包任选其一，均包含 Intel 和 Apple Silicon 版本。应用仅使用 ad-hoc 签名，未经 Apple Developer ID 签名或公证，Gatekeeper 可能阻止打开。建议使用更新过的系统 WebKit。
-- Ubuntu 22.04 及以上、Debian 12 及以上的 amd64 环境使用 `sudo apt install ./release/Moye-0.2.0-linux-amd64.deb`。需要 GTK 3 和 WebKitGTK 4.1。
+- Ubuntu 22.04 及以上、Debian 12 及以上的 amd64 环境，在下载目录中运行 `sudo apt install ./Moye-0.2.0-linux-amd64.deb`。需要 GTK 3 和 WebKitGTK 4.1。
 
 按 **F1** 或点击左下角的键盘图标可搜索快捷键。部分 Mac 键盘需要按 Fn。参考 [Typora 官方快捷键表](https://support.typora.io/Shortcut-Keys/)，实际以应用内显示为准。操作系统或输入法可能会先处理部分组合键。
 
@@ -47,7 +47,7 @@ Rust 编译时会嵌入 `build/bin/Moye.html`。修改界面后可运行 `npm ru
 
 打包入口是 `scripts/package-windows.ps1`、`scripts/package-linux.sh` 和 `scripts/package-macos.py`。在 Linux 或 WSL 下，用 macOS 打包脚本将两个架构的程序封装为 PKG，再运行 `python3 scripts/package-dmg.py` 生成并校验同版本的 DMG。所需工具见各脚本开头。
 
-自动构建支持普通合并、Squash 和 Rebase。直接推送到 `develop` 或关闭未合并的 PR 会跳过打包。有写入权限的开发者也可以在 Actions 页面选择 **Run workflow** 手动构建。工作流会生成 Windows EXE、Linux DEB 和 macOS 通用版 PKG、DMG。
+每当 PR 合入 `develop`，[Build Moye installers](https://github.com/hyczzz2018/moye/actions/workflows/build.yml) 会自动测试并打包，支持普通合并、Squash 和 Rebase。直接推送到 `develop` 或关闭未合并的 PR 会跳过打包。有写入权限的开发者也可以选择 **Run workflow** 手动构建。登录 GitHub 后可从运行记录的 **Artifacts** 下载开发版。本地打包的文件位于 `release/` 目录。
 
 ## 开源许可
 
