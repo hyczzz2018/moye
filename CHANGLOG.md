@@ -18,6 +18,12 @@
 
 - 加深四套浅色皮肤的辅助文字和代码高亮，将大纲层级、搜索结果辅助信息和查找计数的最小字号调至 12px。正文、背景和深色配色保持不变，无需调整已有设置。
 
+### 阅读与导航
+
+- 专注模式隐藏侧栏和工具栏，保留正文与表格的对比度。按 F8 或点击「退出专注」恢复。[Issue #5](https://github.com/hyczzz2018/moye/issues/5)
+- Windows 一体化标题栏支持双击空白处最大化和还原，窗口按钮随状态更新。macOS 缩小程序图标，增加 Dock 中的透明边距。[Issue #6](https://github.com/hyczzz2018/moye/issues/6)
+- 链接悬停显示目标，Ctrl + 单击（macOS 用 ⌘）可打开相对路径文档、支持的源码文件与网页。Alt + ←（macOS 用 ⌘ ⌥ ←）返回文档或大纲跳转前的位置，无需转换文档。[Issue #8](https://github.com/hyczzz2018/moye/issues/8)
+
 ## 0.3.2（2026-12-28）
 
 [下载安装包与 SHA-256 校验文件](https://github.com/hyczzz2018/moye/releases/tag/v0.3.2) · [三端构建记录](https://github.com/hyczzz2018/moye/actions/runs/52214119486)
