@@ -1,3 +1,4 @@
+import type { Navigation, ReadingPlace, Destination } from './links'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { basename, browserOpen, desktop, browserSave, type Note } from './files'
 import type { Node } from '@tiptap/pm/model'
@@ -22,6 +23,22 @@ export function useTabs() {
   // Keep live readers instead of copying the document on every keystroke.
   const readers = useRef(new Map<number, () => Node | string>()).current
   const [searchTarget, setSearchTarget] = useState<{ id: number; query: string }>()
+  const history = useRef<ReadingPlace[]>([]).current
+  const [navigation, navigate] = useState<Navigation>()
+  function remember(place: ReadingPlace) {
+    history.push(place)
+    if (history.length > 100) history.shift()
+  }
+  function back() {
+    while (history.length) {
+      const place = history.pop()!
+      if (!tabs.some(tab => tab.id === place.id)) continue
+      activate(place.id)
+      navigate({ id: place.id, place })
+      return true
+    }
+    return false
+  }
   const serial = useRef(1)
   const current = tabs.find(s => s.id === active)
   const dirty = tabs.some(s => s.dirty)
@@ -98,7 +115,7 @@ export function useTabs() {
     activate(tabs[(index + direction + tabs.length) % tabs.length].id)
   }
   return {
-    readers, searchTarget, setSearchTarget,
+    remember, back, navigation, navigate, readers, searchTarget, setSearchTarget,
     tabs, active, activate, recents, closing, busy, lock, patch, add, step, close, remove, refresh,
     fullscreen, setFullscreen, zoom, setZoom,
     cancel: () => { setClosing(undefined); setQuitting(false) },
@@ -161,6 +178,21 @@ export function useFiles(session: Tab, manager: Tabs, read: () => string, notify
       manager.setSearchTarget({ id: target, query })
     })
   }
+  function follow(link: Destination, place: ReadingPlace) {
+    return run(async () => {
+      if (!desktop) {
+        if (link.web) window.open(link.target, '_blank', 'noopener,noreferrer')
+        else notify('请在桌面版中打开本地文件')
+        return
+      }
+      if (!link.web && !path) return notify('请先保存当前文档，再打开相对路径')
+      const note = await desktop.FollowLink(path, link.target, link.web)
+      if (!note) return
+      manager.remember(place)
+      const id = manager.add(note, true)
+      if (link.fragment) manager.navigate({ id, fragment: link.fragment })
+    })
+  }
   function request(action: Request) {
     if (manager.busy) return
     if (action === 'new' || action === 'tab') return manager.add({ path: '', text: '' }, action === 'tab')
@@ -176,5 +208,5 @@ export function useFiles(session: Tab, manager: Tabs, read: () => string, notify
       if (doc) manager.add(doc)
     })
   }
-  return { name, path, dirty, saved, mark, save, request, openResult, busy: manager.busy, recents: manager.recents }
+  return { name, path, dirty, saved, mark, save, follow, request, openResult, busy: manager.busy, recents: manager.recents }
 }

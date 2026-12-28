@@ -8,6 +8,8 @@ type LocalFile = {
 export type Note = { path: string; text: string; sample?: boolean; local?: LocalFile }
 export type Theme = 'system' | 'light' | 'dark'
 export type Host = {
+  FollowLink(base: string, target: string, web: boolean): Promise<Note | null>
+  IsMaximized(): Promise<boolean>
   Appearance(theme: Theme): Promise<void>
   Titlebar(visible: boolean): Promise<void>
   WindowAction(action: 'drag' | 'maximize' | 'minimize'): Promise<void>
@@ -52,6 +54,8 @@ function nativeHost(): Host | undefined {
     })
   }
   return {
+    FollowLink: (base, target, web) => send('follow_link', { base, target, web }),
+    IsMaximized: () => send('is_maximized'),
     Appearance: theme => send('appearance', { theme }),
     Titlebar: visible => send('titlebar', { visible }),
     WindowAction: action => send(action),

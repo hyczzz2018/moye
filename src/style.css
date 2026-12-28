@@ -193,7 +193,6 @@ footer button { font-size: 12px; color: var(--muted); height: 26px; margin: 0 -7
 footer svg.lucide { width: 14px; height: 14px; }
 .file-state svg { color: var(--accent); }
 .focus footer { border: 0; }
-.focus .tiptap { padding-top: 9vh; }
 .anchor { position: relative; }
 .popover {
   position: absolute;

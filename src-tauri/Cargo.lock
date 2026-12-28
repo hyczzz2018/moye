@@ -1233,9 +1233,10 @@ dependencies = [
 
 [[package]]
 name = "moye"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "dirs 6.0.0",
+ "dunce",
  "gtk",
  "muda",
  "objc2-app-kit",
@@ -1244,6 +1245,8 @@ dependencies = [
  "serde_json",
  "tao",
  "tempfile",
+ "url",
+ "windows-sys 0.61.2",
  "winresource",
  "wry",
 ]

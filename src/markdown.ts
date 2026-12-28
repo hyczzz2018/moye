@@ -1,3 +1,5 @@
+import { destinationFor } from './links'
+import { mod } from './files'
 import { StarterKit } from '@tiptap/starter-kit'
 import { Markdown } from '@tiptap/markdown'
 import { Paragraph } from '@tiptap/extension-paragraph'
@@ -21,7 +23,7 @@ import typescript from 'highlight.js/lib/languages/typescript'
 import { MathBlock } from './marks'
 import { codeBlockView } from './diagramView'
 import { diagramKind } from './diagrams'
-import { isAnchorLine, isFragment, MarkdownAnchor } from './anchors'
+import { isAnchorLine, MarkdownAnchor } from './anchors'
 
 export { insertMathBlock } from './marks'
 
@@ -37,6 +39,12 @@ function destination(path = '', title = '') {
 }
 
 const MarkdownLink = Link.extend({
+  renderHTML({ HTMLAttributes }) {
+    const { href, title } = HTMLAttributes
+    if (!destinationFor(href)) return ['a', { href: '', title: '不支持此链接' }, 0]
+    const action = href.startsWith('#') ? '单击跳转' : mod + ' + 单击打开'
+    return ['a', { href, title: [title, href, action].filter(Boolean).join(' · ') }, 0]
+  },
   renderMarkdown(node, helpers) {
     return `[${helpers.renderChildren(node)}](${destination(node.attrs?.href, node.attrs?.title)})`
   },
@@ -45,7 +53,7 @@ const MarkdownLink = Link.extend({
   autolink: false,
   markdownLinks: true,
   defaultProtocol: 'https',
-  isAllowedUri: href => isFragment(href) || /^https?:\/\//i.test(href),
+  isAllowedUri: href => !!destinationFor(href),
 })
 
 // Tiptap normally unwraps a lone Markdown image into a block. Inline images must

@@ -1,3 +1,4 @@
+import type { EditorView } from '@tiptap/pm/view'
 import { Node } from '@tiptap/core'
 import { Plugin, TextSelection } from '@tiptap/pm/state'
 
@@ -11,6 +12,27 @@ export function isAnchorLine(line: string) {
 
 export function isFragment(href: string) {
   return /^#[^\s<>"']+$/.test(href)
+}
+
+export function jumpToAnchor(view: EditorView, href: string) {
+  let label: string
+  try { label = decodeURIComponent(href.slice(1)) } catch { return false }
+  const { doc } = view.state
+  let pos: number | undefined
+  doc.descendants((node, index) => {
+    if (pos !== undefined) return false
+    if (node.type.name === 'markdownAnchor' && node.attrs.label === label) {
+      pos = index + node.nodeSize
+    }
+  })
+  if (pos !== undefined) {
+    const selection = TextSelection.near(doc.resolve(pos))
+    view.dispatch(view.state.tr.setSelection(selection))
+    view.focus()
+    const target = view.nodeDOM(pos)
+    if (target instanceof Element) target.scrollIntoView?.({ block: 'start' })
+  }
+  return pos !== undefined
 }
 
 export const MarkdownAnchor = Node.create({
@@ -61,23 +83,7 @@ export const MarkdownAnchor = Node.create({
             const href = event.target.closest('a')?.getAttribute('href')
             if (!href || !isFragment(href)) return false
             event.preventDefault()
-            let label: string
-            try { label = decodeURIComponent(href.slice(1)) } catch { return true }
-            const { doc } = view.state
-            let pos: number | undefined
-            doc.descendants((node, index) => {
-              if (pos !== undefined) return false
-              if (node.type.name === 'markdownAnchor' && node.attrs.label === label) {
-                pos = index + node.nodeSize
-              }
-            })
-            if (pos !== undefined) {
-              const selection = TextSelection.near(doc.resolve(pos))
-              view.dispatch(view.state.tr.setSelection(selection))
-              view.focus()
-              const target = view.nodeDOM(pos)
-              if (target instanceof Element) target.scrollIntoView?.({ block: 'start' })
-            }
+            jumpToAnchor(view, href)
             return true
           },
         },

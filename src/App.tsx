@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
-import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import {
-  BookOpen, Check, CodeXml, Ellipsis, FilePlus2, FileText, FolderOpen, Maximize, Focus,
+  ArrowLeft, BookOpen, Check, CodeXml, Ellipsis, FilePlus2, FileText, FolderOpen, Maximize, Focus,
   Minimize, PanelLeftOpen, PencilLine, Save, SaveAll, Search, Settings2, Keyboard, X, AlignCenter,
 } from 'lucide-react'
 import { desktop, mac } from './files'
+import { destinationFor, type ReadingPlace } from './links'
+import { jumpToAnchor } from './anchors'
 import { WindowControls, ResizeEdges, dragHeader } from './WindowControls'
 import { tabName, useFiles, useTabs, type Tab, type Tabs } from './useFiles'
 import { outline, richText, sourceFirst, wordCount, type Heading } from './document'
@@ -23,21 +23,6 @@ import { hint } from './shortcuts'
 
 type Dialog = 'globalSearch' | 'quick' | 'preferences' | 'help' | 'image' | 'link'
 type Settings = { prefs: Preferences; update: (next: Partial<Preferences>) => void }
-
-// Apply focus shading as a view decoration, never as a document edit.
-const readingKey = new PluginKey('reading')
-const focusShading = new Plugin({
-  key: readingKey,
-  props: {
-    decorations(state) {
-      const { $head } = state.selection
-      if (!$head.depth) return null
-      return DecorationSet.create(state.doc, [
-        Decoration.node($head.before(1), $head.after(1), { class: 'reading' }),
-      ])
-    },
-  },
-})
 
 // Keep the old explicit light/dark choice. New profiles track the OS.
 function preferences(): Preferences {
@@ -128,6 +113,46 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
   const files = useFiles(session, manager, read, notify)
   const paths = useMemo(() => [...new Set([...files.recents, ...siblings])], [files.recents, siblings])
   const closing = manager.closing === session.id
+  const beforeClick = useRef<ReadingPlace | undefined>(undefined)
+  function place(): ReadingPlace {
+    return { id: session.id, source, pos: source ? area.current!.selectionStart : editor.state.selection.head,
+      top: (source ? area : scroll).current!.scrollTop }
+  }
+  function linkClick(event: React.MouseEvent) {
+    const anchor = event.target instanceof Element && event.target.closest('.tiptap a')
+    if (!anchor) return
+    event.preventDefault()
+    const href = anchor.getAttribute('href') ?? ''
+    if (!href.startsWith('#') && !(mac ? event.metaKey : event.ctrlKey)) return
+    event.stopPropagation()
+    const link = destinationFor(href)
+    if (!link) return notify('不支持此链接')
+    const origin = beforeClick.current ?? place()
+    beforeClick.current = undefined
+    if (!link.target && link.fragment) {
+      if (jumpToAnchor(editor.view, link.fragment)) manager.remember(origin)
+      else notify('未找到文档锚点')
+    } else if (event.isTrusted) void files.follow(link, origin)
+  }
+
+  useEffect(() => {
+    const target = manager.navigation
+    if (!active || target?.id !== session.id) return
+    manager.navigate(undefined)
+    setFinding(undefined)
+    const previous = target.place
+    if (previous) {
+      if (previous.source === source) {
+        if (source) area.current?.setSelectionRange(previous.pos, previous.pos)
+        else editor.commands.setTextSelection(previous.pos)
+      }
+      refocus()
+      const el = (source ? area : scroll).current!
+      requestAnimationFrame(() => { el.scrollTop = previous.top })
+    } else if (target.fragment && (source || !jumpToAnchor(editor.view, target.fragment))) {
+      notify(source ? '请切换到编辑模式查看锚点' : '未找到文档锚点')
+    }
+  }, [active, manager.navigation, session.id])
 
   useEffect(() => {
     let live = true
@@ -202,11 +227,6 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
     return () => clearTimeout(tick.current)
   }, [source])
   useEffect(() => {
-    if (!focus || source) return
-    editor.registerPlugin(focusShading)
-    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(readingKey) }
-  }, [editor, focus, source])
-  useEffect(() => {
     if (active && !manager.searchTarget && !closing && !dialog && !finding && (!initial.sample || focus || typewriter || source || manager.tabs.length > 1)) refocus()
     if (active && !manager.searchTarget) followCursor()
     return () => cancelAnimationFrame(frame.current)
@@ -218,6 +238,7 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
   }, [toast])
 
   function jump(item: Heading) {
+    manager.remember(place())
     if (source) {
       const el = area.current!
       el.focus({ preventScroll: true })
@@ -276,6 +297,9 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
   function run(id: string): boolean {
     if (more) setMore(false)
     switch (id) {
+      case 'back':
+        if (!manager.back()) notify('没有可返回的位置')
+        break
       case 'escape':
         if (finding) closeFind()
         else if (focus) setFocus(false)
@@ -328,6 +352,7 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
   useKeyboard({ editor, active, source: source ? area.current : null, busy: files.busy, run, notify })
   const isSample = initial.sample && !files.path
   const menuItems = [
+    ['back', '返回跳转前的位置', ArrowLeft],
     ['new', '新建文档', FilePlus2], ['open', '打开文件', FolderOpen], ['quick', '快速打开', Search],
     ['globalSearch', '全局搜索', Search],
     ['saveAs', '另存为', SaveAll], ['focus', '专注模式', Focus], ['typewriter', '打字机模式', AlignCenter],
@@ -378,7 +403,11 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
       {!focus && !source && <Toolbar editor={editor} find={() => search()} insert={setDialog} />}
       <div className="workspace" data-editor-skin={prefs.editorSkin}>
         {finding && active && !manager.searchTarget && <FindBar editor={editor} signal={finding} source={source ? area.current : null} onClose={closeFind} />}
-        <div className="scroll" ref={scroll} hidden={source}>
+        <div className="scroll" ref={scroll} hidden={source}
+          onMouseDownCapture={event => {
+            beforeClick.current = event.target instanceof Element && event.target.closest('.tiptap a') ? place() : undefined
+          }}
+          onClickCapture={linkClick}>
           <EditorContent editor={editor} />
         </div>
         <textarea hidden={!source} aria-label="Markdown 源码" placeholder="开始写作…" ref={area}
@@ -396,7 +425,7 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
         <button onClick={toggleSource} title="切换编辑模式">{source ? 'Markdown 源码' : 'Markdown'}</button>
         {source && !focus && <Tool icon={Search} title="查找与替换" action={() => search()} />}
         {typewriter && <button title="退出打字机模式 · F9" onClick={() => run('typewriter')}><AlignCenter />打字机</button>}
-        <button title="专注模式 · F8" onClick={() => run('focus')}>
+        <button title={focus ? '退出专注 · F8 或 Esc' : '专注模式 · 隐藏侧栏和工具栏，按 F8 退出'} onClick={() => run('focus')}>
           {focus ? <><Minimize />退出专注</> : <><Focus />专注</>}
         </button>
       </footer>

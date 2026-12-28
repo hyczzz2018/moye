@@ -22,7 +22,7 @@ from PIL import Image
 
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.3.2"
+VERSION = "0.4.0"
 APP_ID = "com.moye.editor"
 PKG_ID = APP_ID + ".pkg"
 DEFAULT_OUTPUT = ROOT / "release" / f"Moye-{VERSION}-universal.pkg"
@@ -44,7 +44,7 @@ def make_app(folder, x64, arm64):
     binary.parent.mkdir(parents=True)
     resources = contents / "Resources"
     resources.mkdir()
-    with Image.open(ROOT / "build/appicon.png") as image:
+    with Image.open(ROOT / "build/appicon-macos.png") as image:
         image.save(resources / "Moye.icns", format="ICNS")
     info = {
         "CFBundleDevelopmentRegion": "zh_CN",
