@@ -26,8 +26,16 @@ export function useTabs() {
   const history = useRef<ReadingPlace[]>([]).current
   const [navigation, navigate] = useState<Navigation>()
   function remember(place: ReadingPlace) {
+    const last = history.at(-1)
+    if (last?.id === place.id && last.source === place.source && last.pos === place.pos && last.top === place.top) return
     history.push(place)
     if (history.length > 100) history.shift()
+  }
+  // Only explicit user navigation records a departure. Back, close prompts
+  // and automatic fallback after closing a tab must not create new entries.
+  function visit(id: number, origin: ReadingPlace) {
+    if (id !== origin.id) remember(origin)
+    activate(id)
   }
   function back() {
     while (history.length) {
@@ -80,14 +88,15 @@ export function useTabs() {
   const patch = useCallback((id: number, changes: Partial<Tab>) => {
     setTabs(list => list.map(s => s.id === id ? { ...s, ...changes } : s))
   }, [])
-  function add(note: Note, forceNew = false) {
+  function add(note: Note, origin: ReadingPlace, forceNew = false) {
     const existing = tabs.find(t => (desktop && note.path && t.path === note.path) ||
       (note.sample && t.note.sample && !t.path && !t.dirty))
-    if (existing) { activate(existing.id); return existing.id }
+    if (existing) { visit(existing.id, origin); return existing.id }
     const next = tab(++serial.current, note)
     const replace = !forceNew && current && !current.path && !current.dirty && (current.note.sample || note.path)
     setTabs(list => replace ? list.map(s => s.id === active ? next : s) : [...list, next])
-    activate(next.id)
+    if (replace) activate(next.id)
+    else visit(next.id, origin)
     refresh()
     return next.id
   }
@@ -110,13 +119,13 @@ export function useTabs() {
     if (tabs.find(s => s.id === id)?.dirty) { activate(id); setClosing(id) }
     else remove(id)
   }
-  function step(direction: number) {
+  function step(direction: number, origin: ReadingPlace) {
     const index = tabs.findIndex(t => t.id === active)
-    activate(tabs[(index + direction + tabs.length) % tabs.length].id)
+    visit(tabs[(index + direction + tabs.length) % tabs.length].id, origin)
   }
   return {
     remember, back, navigation, navigate, readers, searchTarget, setSearchTarget,
-    tabs, active, activate, recents, closing, busy, lock, patch, add, step, close, remove, refresh,
+    tabs, active, visit, recents, closing, busy, lock, patch, add, step, close, remove, refresh,
     fullscreen, setFullscreen, zoom, setZoom,
     cancel: () => { setClosing(undefined); setQuitting(false) },
     quit: () => setQuitting(true),
@@ -126,7 +135,7 @@ export function useTabs() {
 }
 export type Tabs = ReturnType<typeof useTabs>
 
-export function useFiles(session: Tab, manager: Tabs, read: () => string, notify: (text: string) => void) {
+export function useFiles(session: Tab, manager: Tabs, read: () => string, place: () => ReadingPlace, notify: (text: string) => void) {
   const { note, id, path, dirty } = session
   const name = tabName(session)
   const saved = useRef(note.text)
@@ -169,43 +178,50 @@ export function useFiles(session: Tab, manager: Tabs, read: () => string, notify
   // and only open from disk when no live editor owns the result.
   function openResult(tabId: number | undefined, file: string, query: string) {
     return run(async () => {
+      const origin = place()
       let target = tabId
       if (target === undefined) {
         if (!desktop) return
-        target = manager.add(await desktop.OpenRecent(file), true)
+        target = manager.add(await desktop.OpenRecent(file), origin, true)
+      } else {
+        if (target === origin.id) manager.remember(origin)
+        manager.visit(target, origin)
       }
-      manager.activate(target)
       manager.setSearchTarget({ id: target, query })
     })
   }
-  function follow(link: Destination, place: ReadingPlace) {
+  function follow(link: Destination, origin: ReadingPlace) {
     return run(async () => {
       if (!desktop) {
-        if (link.web) window.open(link.target, '_blank', 'noopener,noreferrer')
+        if (link.web) {
+          window.open(link.target, '_blank', 'noopener,noreferrer')
+          manager.remember(origin)
+        }
         else notify('请在桌面版中打开本地文件')
         return
       }
       if (!link.web && !path) return notify('请先保存当前文档，再打开相对路径')
       const note = await desktop.FollowLink(path, link.target, link.web)
-      if (!note) return
-      manager.remember(place)
-      const id = manager.add(note, true)
+      if (!note) return manager.remember(origin)
+      const id = manager.add(note, origin, true)
+      if (id === origin.id && link.fragment) manager.remember(origin)
       if (link.fragment) manager.navigate({ id, fragment: link.fragment })
     })
   }
   function request(action: Request) {
     if (manager.busy) return
-    if (action === 'new' || action === 'tab') return manager.add({ path: '', text: '' }, action === 'tab')
-    if (action === 'sample') return manager.add(sample)
+    if (action === 'new' || action === 'tab') return manager.add({ path: '', text: '' }, place(), action === 'tab')
+    if (action === 'sample') return manager.add(sample, place())
     if (action === 'quit') return manager.quit()
     if (typeof action === 'object') {
       const open = manager.tabs.find(t => t.path === action.path)
-      if (open) return manager.activate(open.id)
+      if (open) return manager.visit(open.id, place())
     }
     void run(async () => {
+      const origin = place()
       const doc = action === 'open' ? await (desktop ? desktop.Open() : browserOpen())
         : await desktop?.OpenRecent(action.path)
-      if (doc) manager.add(doc)
+      if (doc) manager.add(doc, origin)
     })
   }
   return { name, path, dirty, saved, mark, save, follow, request, openResult, busy: manager.busy, recents: manager.recents }

@@ -107,4 +107,4 @@ export function actionFor(e: KeyboardEvent, apple = mac): string | undefined {
 }
 
 export const nativeKeys = new Set(['enter', 'break', 'cut', 'copy', 'paste', 'selectAll', 'undo', 'redo'])
-export const searchKeys = new Set(['globalSearch', 'find', 'replace', 'next', 'prev'])
+export const searchKeys = new Set(['back', 'globalSearch', 'find', 'replace', 'next', 'prev'])

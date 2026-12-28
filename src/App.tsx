@@ -110,7 +110,7 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
   })
   const original = useRef({ node: editor.state.doc, text: startInSource.current ? '' : initial.text })
   const read = () => source ? area.current!.value : richText(editor, original.current)
-  const files = useFiles(session, manager, read, notify)
+  const files = useFiles(session, manager, read, place, notify)
   const paths = useMemo(() => [...new Set([...files.recents, ...siblings])], [files.recents, siblings])
   const closing = manager.closing === session.id
   const beforeClick = useRef<ReadingPlace | undefined>(undefined)
@@ -146,6 +146,7 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
         if (source) area.current?.setSelectionRange(previous.pos, previous.pos)
         else editor.commands.setTextSelection(previous.pos)
       }
+      cancelAnimationFrame(frame.current)
       refocus()
       const el = (source ? area : scroll).current!
       requestAnimationFrame(() => { el.scrollTop = previous.top })
@@ -227,8 +228,8 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
     return () => clearTimeout(tick.current)
   }, [source])
   useEffect(() => {
-    if (active && !manager.searchTarget && !closing && !dialog && !finding && (!initial.sample || focus || typewriter || source || manager.tabs.length > 1)) refocus()
-    if (active && !manager.searchTarget) followCursor()
+    if (active && !manager.navigation && !manager.searchTarget && !closing && !dialog && !finding && (!initial.sample || focus || typewriter || source || manager.tabs.length > 1)) refocus()
+    if (active && !manager.navigation && !manager.searchTarget) followCursor()
     return () => cancelAnimationFrame(frame.current)
   }, [active, focus, typewriter, source, closing])
   useEffect(() => {
@@ -298,7 +299,8 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
     if (more) setMore(false)
     switch (id) {
       case 'back':
-        if (!manager.back()) notify('没有可返回的位置')
+        if (manager.back()) setFinding(undefined)
+        else notify('没有可返回的位置')
         break
       case 'escape':
         if (finding) closeFind()
@@ -330,7 +332,7 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
         break
       case 'close': manager.close(); break
       case 'quit': if (desktop) manager.quit(); break
-      case 'switch': case 'previousTab': manager.step(id === 'switch' ? 1 : -1); break
+      case 'switch': case 'previousTab': manager.step(id === 'switch' ? 1 : -1, place()); break
       case 'reopen': {
         const path = manager.lastClosed()
         if (path) files.request({ path })
@@ -396,7 +398,7 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
       {!focus && manager.tabs.length > 1 && <div className="doc-tabs" role="tablist" aria-label="打开的文档">
         {manager.tabs.map(t => <div className="doc-tab" key={t.id} data-selected={t.id === session.id}>
           <button role="tab" aria-selected={t.id === session.id} title={t.path || tabName(t)}
-            onClick={() => manager.activate(t.id)}>{t.dirty && <span className="dirty" />}<span>{tabName(t)}</span></button>
+            onClick={() => manager.visit(t.id, place())}>{t.dirty && <span className="dirty" />}<span>{tabName(t)}</span></button>
           <Tool icon={X} title={'关闭 ' + tabName(t)} action={() => manager.close(t.id)} />
         </div>)}
       </div>}
