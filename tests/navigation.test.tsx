@@ -41,10 +41,10 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 function backToOrigin() {
-  act(() => { expect(manager.back()).toBe(true) })
+  act(() => { expect(manager.travel('back', { ...origin, id: manager.active })).toBe(true) })
   expect(manager.active).toBe(1)
   expect(manager.navigation?.place).toEqual(origin)
-  expect(manager.back()).toBe(false)
+  expect(manager.travel('back', { ...origin, id: manager.active })).toBe(false)
 }
 
 it('remembers tab changes once, without recording a new trip on Back', async () => {
@@ -71,7 +71,7 @@ it('records the source of external links only after successful handoff', async (
   vi.mocked(desktop!.FollowLink).mockRejectedValueOnce(new Error('不存在')).mockResolvedValueOnce(null)
   await act(async () => files.follow(link, origin))
   expect(notify).toHaveBeenCalledWith('不存在')
-  expect(manager.back()).toBe(false)
+  expect(manager.travel('back', { ...origin, id: manager.active })).toBe(false)
   await act(async () => files.follow(link, origin))
   backToOrigin()
 })
@@ -82,6 +82,20 @@ it('skips closed tabs and preserves the source editor position', async () => {
   act(() => { manager.add({path:'/b.md', text:''}, place) })
   act(() => { manager.add({path:'/c.md', text:''}, { ...origin, id:2 }) })
   act(() => manager.close(2))
-  act(() => { manager.back() })
+  act(() => { manager.travel('back', { ...origin, id: manager.active }) })
   expect(manager.navigation?.place).toEqual(place)
+})
+
+it('moves forward to the document left by Back and skips a closed destination', async () => {
+  await setup()
+  act(() => { manager.add({ path: '/b.md', text: '' }, origin) })
+  const next = { ...origin, id: 2, pos: 35 }
+  act(() => { manager.travel('back', next) })
+  expect(manager.active).toBe(1)
+  act(() => { manager.travel('forward', origin) })
+  expect(manager.active).toBe(2)
+  expect(manager.navigation?.place).toEqual(next)
+  act(() => { manager.travel('back', next) })
+  act(() => manager.close(2))
+  expect(manager.travel('forward', origin)).toBe(false)
 })

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import {
-  ArrowLeft, BookOpen, Check, CodeXml, Ellipsis, FilePlus2, FileText, FolderOpen, Maximize, Focus,
+  ArrowLeft, ArrowRight, BookOpen, Check, CodeXml, Ellipsis, FilePlus2, FileText, FolderOpen, Maximize, Focus,
   Minimize, PanelLeftOpen, PencilLine, Save, SaveAll, Search, Settings2, Keyboard, X, AlignCenter,
 } from 'lucide-react'
 import { desktop, mac } from './files'
 import { destinationFor, type ReadingPlace } from './links'
+import { textChange } from './history'
 import { jumpToAnchor } from './anchors'
 import { WindowControls, ResizeEdges, dragHeader } from './WindowControls'
 import { tabName, useFiles, useTabs, type Tab, type Tabs } from './useFiles'
@@ -98,14 +99,25 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
   const tick = useRef<number | undefined>(undefined)
   const frame = useRef(0)
   const startInSource = useRef(source)
+  const sourceText = useRef(startInSource.current ? initial.text : '')
+  const lastCaret = useRef<{ pos: number; source: boolean; top: number; left: number } | null>(null)
+  function trackCaret(pos: number) {
+    const el = (source ? area : scroll).current
+    if (el && active) lastCaret.current = { pos, source, top: el.scrollTop, left: el.scrollLeft }
+  }
   const extensions = useMemo(() => makeExtensions(), [])
   const editor = useEditor({
     extensions, content: startInSource.current ? '' : initial.text, contentType: 'markdown',
     editorProps: { attributes: { spellcheck: 'false', 'aria-label': '文档正文' } },
     shouldRerenderOnTransaction: false,
     onUpdate: () => changed(),
+    onTransaction: ({ transaction }) => {
+      if (!source && transaction.docChanged) {
+        manager.history.map(session.id, false, pos => transaction.mapping.map(pos))
+      }
+    },
     onSelectionUpdate: ({ editor }) => {
-      if (!source) { locate(editor.state.selection.from); followCursor() }
+      if (!source) { trackCaret(editor.state.selection.head); locate(editor.state.selection.from); followCursor() }
     },
   })
   const original = useRef({ node: editor.state.doc, text: startInSource.current ? '' : initial.text })
@@ -114,9 +126,64 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
   const paths = useMemo(() => [...new Set([...files.recents, ...siblings])], [files.recents, siblings])
   const closing = manager.closing === session.id
   const beforeClick = useRef<ReadingPlace | undefined>(undefined)
-  function place(): ReadingPlace {
-    return { id: session.id, source, pos: source ? area.current!.selectionStart : editor.state.selection.head,
-      top: (source ? area : scroll).current!.scrollTop }
+  const pendingMove = useRef<ReadingPlace | undefined>(undefined)
+  function caretY(pos: number) {
+    if (source) {
+      const el = area.current!
+      const style = getComputedStyle(el)
+      const line = el.value.slice(0, pos).split('\n').length - 1
+      return parseFloat(style.paddingTop) + line * parseFloat(style.lineHeight) - el.scrollTop
+    }
+    return editor.view.coordsAtPos(pos).top - scroll.current!.getBoundingClientRect().top
+  }
+  function place(keepCaret = false): ReadingPlace {
+    const el = (source ? area : scroll).current!
+    const pos = source ? area.current!.selectionStart : editor.state.selection.head
+    const y = caretY(pos)
+    // A wheel scroll can leave the previous caret far outside the viewport.
+    // For a paragraph jump bring it back into view. Tab changes preserve reading scroll.
+    const last = lastCaret.current
+    const saved = last?.source === source && last.pos === pos ? last : null
+    const prior = y + el.scrollTop - (saved?.top ?? 0)
+    const visible = (v: number) => v >= 0 && v < el.clientHeight
+    const offset = visible(y) ? y : keepCaret ? (visible(prior) ? prior : el.clientHeight / 3) : undefined
+    const left = keepCaret && !visible(y) && saved ? saved.left : el.scrollLeft
+    return { id: session.id, source, pos, top: el.scrollTop, left, offset }
+  }
+  function startMove(event: React.MouseEvent) {
+    pendingMove.current = undefined
+    beforeClick.current = undefined
+    if (event.button !== 0 || event.shiftKey || !(event.target instanceof Element)) return
+    if (!event.target.closest('.tiptap, textarea.source') || event.target.closest('button,input,.diagram')) return
+    const link = event.target.closest('a')
+    if (link && (link.getAttribute('href')?.startsWith('#') || (mac ? event.metaKey : event.ctrlKey))) {
+      beforeClick.current = place()
+    } else pendingMove.current = place(true)
+  }
+  function finishMove() {
+    const from = pendingMove.current
+    pendingMove.current = undefined
+    if (!from || from.source !== source) return
+    const to = source ? area.current!.selectionStart : editor.state.selection.head
+    trackCaret(to)
+    if (from.pos === to) return
+    if (source) {
+      const el = area.current!
+      if (to !== el.selectionEnd) return
+      if (Math.abs(from.pos - to) < 100 &&
+          !el.value.slice(Math.min(from.pos, to), Math.max(from.pos, to)).includes('\n')) return
+    } else {
+      const { doc, selection } = editor.state
+      if (!selection.empty || from.pos > doc.content.size) return
+      if (doc.resolve(from.pos).sameParent(selection.$head) && Math.abs(to - from.pos) < 100) return
+    }
+    manager.remember(from)
+  }
+  function sourceChanged() {
+    const el = area.current!
+    manager.history.map(session.id, true, textChange(sourceText.current, el.value, el.selectionStart))
+    sourceText.current = el.value
+    changed()
   }
   function linkClick(event: React.MouseEvent) {
     const anchor = event.target instanceof Element && event.target.closest('.tiptap a')
@@ -138,6 +205,7 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
   useEffect(() => {
     const target = manager.navigation
     if (!active || target?.id !== session.id) return
+    if (target.place && target.place.source !== source && toggleSource()) return
     manager.navigate(undefined)
     setFinding(undefined)
     const previous = target.place
@@ -149,11 +217,18 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
       cancelAnimationFrame(frame.current)
       refocus()
       const el = (source ? area : scroll).current!
-      requestAnimationFrame(() => { el.scrollTop = previous.top })
+      requestAnimationFrame(() => {
+        if (!el.clientHeight || editor.isDestroyed) return
+        const pos = source ? area.current!.selectionStart : editor.state.selection.head
+        el.scrollTop = previous.offset === undefined || previous.source !== source
+          ? previous.top : el.scrollTop + caretY(pos) - previous.offset
+        el.scrollLeft = previous.left ?? 0
+        trackCaret(pos)
+      })
     } else if (target.fragment && (source || !jumpToAnchor(editor.view, target.fragment))) {
       notify(source ? '请切换到编辑模式查看锚点' : '未找到文档锚点')
     }
-  }, [active, manager.navigation, session.id])
+  }, [active, manager.navigation, session.id, source])
 
   useEffect(() => {
     let live = true
@@ -278,14 +353,19 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
       const after = anchor.parent.textBetween(anchor.parentOffset, anchor.parent.content.size).slice(0, 22)
       const match = text.indexOf(before + after, offset)
       const pos = match < 0 ? offset : match + before.length
-      if (areaEl.value !== text) areaEl.value = text
+      if (areaEl.value !== text) {
+        manager.history.map(session.id, true, textChange(sourceText.current, text, text.length))
+        areaEl.value = text
+      }
+      sourceText.current = text
       areaEl.setSelectionRange(pos, pos)
     }
     setSource(!source)
     requestAnimationFrame(() => {
       const to = (source ? scroll : area).current
-      if (to && !typewriter && !manager.searchTarget) to.scrollTop = fraction * (to.scrollHeight - to.clientHeight)
+      if (to && !typewriter && !manager.navigation && !manager.searchTarget) to.scrollTop = fraction * (to.scrollHeight - to.clientHeight)
     })
+    return true
   }
   function closeFind() { setFinding(undefined); refocus() }
   function closeDialog() { setDialog(undefined); refocus() }
@@ -298,10 +378,17 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
   function run(id: string): boolean {
     if (more) setMore(false)
     switch (id) {
-      case 'back':
-        if (manager.back()) setFinding(undefined)
-        else notify('没有可返回的位置')
+      case 'back': case 'forward':
+        if (manager.travel(id, place())) { setFinding(undefined); notify('') }
+        else notify(id === 'back' ? '没有可返回的位置' : '没有可前进的位置')
         break
+      case 'top': case 'bottom': {
+        const from = place(true)
+        const edge = id === 'top' ? (source ? 0 : 1) :
+          (source ? area.current!.value.length : editor.state.doc.content.size - 1)
+        if (from.pos !== edge) manager.remember(from)
+        return false
+      }
       case 'escape':
         if (finding) closeFind()
         else if (focus) setFocus(false)
@@ -354,7 +441,7 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
   useKeyboard({ editor, active, source: source ? area.current : null, busy: files.busy, run, notify })
   const isSample = initial.sample && !files.path
   const menuItems = [
-    ['back', '返回跳转前的位置', ArrowLeft],
+    ['back', '后退到上一个位置', ArrowLeft], ['forward', '前进到下一个位置', ArrowRight],
     ['new', '新建文档', FilePlus2], ['open', '打开文件', FolderOpen], ['quick', '快速打开', Search],
     ['globalSearch', '全局搜索', Search],
     ['saveAs', '另存为', SaveAll], ['focus', '专注模式', Focus], ['typewriter', '打字机模式', AlignCenter],
@@ -403,18 +490,28 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
         </div>)}
       </div>}
       {!focus && !source && <Toolbar editor={editor} find={() => search()} insert={setDialog} />}
-      <div className="workspace" data-editor-skin={prefs.editorSkin}>
-        {finding && active && !manager.searchTarget && <FindBar editor={editor} signal={finding} source={source ? area.current : null} onClose={closeFind} />}
+      <div className="workspace" data-editor-skin={prefs.editorSkin}
+        onMouseDownCapture={startMove} onClickCapture={finishMove}
+        onKeyDownCapture={event => {
+          if (!event.repeat && !event.shiftKey && !event.nativeEvent.isComposing &&
+              ['PageUp', 'PageDown'].includes(event.key)) pendingMove.current = place(true)
+        }}
+        onKeyUpCapture={event => {
+          if (['PageUp', 'PageDown'].includes(event.key)) finishMove()
+        }}>
+        {finding && active && !manager.searchTarget && <FindBar editor={editor} signal={finding}
+          onJump={() => manager.remember(place())} source={source ? area.current : null} onClose={closeFind} />}
         <div className="scroll" ref={scroll} hidden={source}
-          onMouseDownCapture={event => {
-            beforeClick.current = event.target instanceof Element && event.target.closest('.tiptap a') ? place() : undefined
-          }}
           onClickCapture={linkClick}>
           <EditorContent editor={editor} />
         </div>
         <textarea hidden={!source} aria-label="Markdown 源码" placeholder="开始写作…" ref={area}
           className="source" spellCheck={false} wrap="off" defaultValue={startInSource.current ? initial.text : ''}
-          onInput={changed} onSelect={e => { locate(e.currentTarget.selectionStart); followCursor() }} />
+          onInput={sourceChanged} onSelect={e => {
+            trackCaret(e.currentTarget.selectionStart)
+            locate(e.currentTarget.selectionStart)
+            followCursor()
+          }} />
         {toast && active && <button role="status" className="toast" onClick={() => notify('')}>{toast}</button>}
       </div>
       <footer>

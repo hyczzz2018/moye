@@ -1,3 +1,4 @@
+import { CursorHistory, type Direction } from './history'
 import type { Navigation, ReadingPlace, Destination } from './links'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { basename, browserOpen, desktop, browserSave, type Note } from './files'
@@ -23,29 +24,21 @@ export function useTabs() {
   // Keep live readers instead of copying the document on every keystroke.
   const readers = useRef(new Map<number, () => Node | string>()).current
   const [searchTarget, setSearchTarget] = useState<{ id: number; query: string }>()
-  const history = useRef<ReadingPlace[]>([]).current
+  const [history] = useState(() => new CursorHistory())
   const [navigation, navigate] = useState<Navigation>()
-  function remember(place: ReadingPlace) {
-    const last = history.at(-1)
-    if (last?.id === place.id && last.source === place.source && last.pos === place.pos && last.top === place.top) return
-    history.push(place)
-    if (history.length > 100) history.shift()
-  }
+  function remember(place: ReadingPlace) { history.remember(place) }
   // Only explicit user navigation records a departure. Back, close prompts
   // and automatic fallback after closing a tab must not create new entries.
   function visit(id: number, origin: ReadingPlace) {
     if (id !== origin.id) remember(origin)
     activate(id)
   }
-  function back() {
-    while (history.length) {
-      const place = history.pop()!
-      if (!tabs.some(tab => tab.id === place.id)) continue
-      activate(place.id)
-      navigate({ id: place.id, place })
-      return true
-    }
-    return false
+  function travel(direction: Direction, current: ReadingPlace) {
+    const place = history.travel(direction, current, id => tabs.some(tab => tab.id === id))
+    if (!place) return false
+    activate(place.id)
+    navigate({ id: place.id, place })
+    return true
   }
   const serial = useRef(1)
   const current = tabs.find(s => s.id === active)
@@ -124,7 +117,7 @@ export function useTabs() {
     visit(tabs[(index + direction + tabs.length) % tabs.length].id, origin)
   }
   return {
-    remember, back, navigation, navigate, readers, searchTarget, setSearchTarget,
+    history, remember, travel, navigation, navigate, readers, searchTarget, setSearchTarget,
     tabs, active, visit, recents, closing, busy, lock, patch, add, step, close, remove, refresh,
     fullscreen, setFullscreen, zoom, setZoom,
     cancel: () => { setClosing(undefined); setQuitting(false) },

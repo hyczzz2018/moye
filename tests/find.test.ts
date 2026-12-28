@@ -66,8 +66,9 @@ test.each(['rich', 'source'])('find bar wraps, replaces and closes in %s mode', 
   const host = document.body.appendChild(document.createElement('div'))
   const root = createRoot(host)
   const onClose = vi.fn()
+  const onJump = vi.fn()
   try {
-    act(() => root.render(createElement(FindBar, { editor, source, onClose })))
+    act(() => root.render(createElement(FindBar, { editor, source, onClose, onJump })))
     const query = host.querySelector('input')!
     const key = (key: string, shiftKey = false) => act(() => {
       query.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true }))
@@ -78,6 +79,7 @@ test.each(['rich', 'source'])('find bar wraps, replaces and closes in %s mode', 
     expect(host.textContent).toContain('2/2')
     key('Enter')
     expect(host.textContent).toContain('1/2')
+    expect(onJump).toHaveBeenCalledTimes(2)
     act(() => host.querySelector('button')!.click())
     act(() => host.querySelector<HTMLButtonElement>('.find-replace button')!.click())
     expect(source?.value ?? editor.getText()).toBe(' 与 墨页')

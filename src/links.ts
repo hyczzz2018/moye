@@ -19,5 +19,5 @@ export function destinationFor(href: string): Destination | undefined {
   } catch { return }
 }
 
-export type ReadingPlace = { id: number; pos: number; top: number; source: boolean }
+export type ReadingPlace = { id: number; pos: number; top: number; left?: number; offset?: number; source: boolean }
 export type Navigation = { id: number; fragment?: string; place?: ReadingPlace }

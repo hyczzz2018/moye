@@ -4,6 +4,10 @@
 
 ## 未发布
 
+### 新增
+
+- 编辑模式和源码模式支持同一文档内及跨标签页的光标后退与前进。点击其他段落、查找、翻页移动光标或跳到文首文末后，可按 Alt + ← / →（macOS 用 ⌘ ⌥ ← / →）或从「更多操作」切换位置。滚轮浏览、连续输入和方向键微调不会新增记录。无需迁移文档。[PR #13](https://github.com/hyczzz2018/moye/pull/13)
+
 ## 0.4.1（2026-12-28）
 
 [下载安装包与 SHA-256 校验文件](https://github.com/hyczzz2018/moye/releases/tag/v0.4.1) · [三端构建记录](https://github.com/hyczzz2018/moye/actions/runs/52273914617)
