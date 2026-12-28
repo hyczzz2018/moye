@@ -20,6 +20,8 @@
 
 ### 阅读与导航
 
+[PR #10：专注模式、标题栏、链接跳转与 macOS 图标](https://github.com/hyczzz2018/moye/pull/10)
+
 - 专注模式隐藏侧栏和工具栏，保留正文与表格的对比度。按 F8 或点击「退出专注」恢复。[Issue #5](https://github.com/hyczzz2018/moye/issues/5)
 - Windows 一体化标题栏支持双击空白处最大化和还原，窗口按钮随状态更新。macOS 缩小程序图标，增加 Dock 中的透明边距。[Issue #6](https://github.com/hyczzz2018/moye/issues/6)
 - 链接悬停显示目标，Ctrl + 单击（macOS 用 ⌘）可打开相对路径文档、支持的源码文件与网页。Alt + ←（macOS 用 ⌘ ⌥ ←）返回文档或大纲跳转前的位置，无需转换文档。[Issue #8](https://github.com/hyczzz2018/moye/issues/8)
