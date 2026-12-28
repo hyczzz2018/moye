@@ -8,6 +8,7 @@ type Props = {
   editor: Editor
   source: HTMLTextAreaElement | null
   onClose: () => void
+  onJump: () => void
   signal?: { action: string; seq: number; initialQuery?: string }
 }
 
@@ -22,7 +23,8 @@ function selection(editor: Editor, source: HTMLTextAreaElement | null) {
   return text.includes('\n') ? '' : text
 }
 
-export function FindBar({ editor, source, onClose, signal }: Props) {
+export function FindBar({ editor, source, onClose, onJump, signal }: Props) {
+  const recorded = useRef(signal?.action === 'globalSearch')
   const searchBox = useRef<HTMLInputElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [composing, setComposing] = useState(false)
@@ -70,6 +72,11 @@ export function FindBar({ editor, source, onClose, signal }: Props) {
   useEffect(() => {
     if (composing) return
     lastQuery = query
+    // Typing a query may reveal many matches. Keep just the departure.
+    if (!recorded.current && active && (source?.selectionStart ?? editor.state.selection.from) !== active.from) {
+      onJump()
+      recorded.current = true
+    }
     revealHit(editor, source, active)
     if (source && active && signal?.initialQuery) {
       const row = source.value.slice(0, active.from).split('\n').length - 1
@@ -82,6 +89,7 @@ export function FindBar({ editor, source, onClose, signal }: Props) {
     if (!active) return
     const next = hits[(index + step + hits.length) % hits.length]
     if (active === next) revealHit(editor, source, next)
+    else { onJump(); recorded.current = true }
     setPosition(next.from)
   }
 
