@@ -7,7 +7,7 @@ import {
 import { Modal, Popover, Tool } from './ui'
 import { hint } from './shortcuts'
 import { templates } from './diagrams'
-import { isFragment } from './anchors'
+import { destinationFor } from './links'
 
 export function LinkDialog({ editor, close }: { editor: Editor; close: () => void }) {
   const existing = editor.getAttributes('link').href as string | undefined
@@ -19,12 +19,7 @@ export function LinkDialog({ editor, close }: { editor: Editor; close: () => voi
     <form onSubmit={e => {
       e.preventDefault()
       const href = url.trim()
-      try {
-        if (!isFragment(href)) {
-          if (!/^https?:\/\//i.test(href)) return setError(true)
-          new URL(href)
-        }
-      } catch { setError(true); return }
+      if (!destinationFor(href)) return setError(true)
       const commands = editor.chain().focus()
       if (needsLabel) {
         commands.insertContent({ type: 'text', text: label.trim() || href, marks: [{ type: 'link', attrs: { href } }] })
@@ -35,8 +30,8 @@ export function LinkDialog({ editor, close }: { editor: Editor; close: () => voi
       close()
     }}>
       {needsLabel && <label>显示文字<input value={label} placeholder="留空时使用网址" onChange={e => setLabel(e.target.value)} /></label>}
-      <label>网址或文档锚点<input value={url} data-initial-focus required placeholder="https:// 或 #section" onChange={e => { setUrl(e.target.value); setError(false) }} /></label>
-      {error && <p>请输入完整的 HTTP、HTTPS 网址或以 # 开头的锚点。</p>}
+      <label>网址、相对路径或锚点<input value={url} data-initial-focus required placeholder="https://、../文档.md 或 #section" onChange={e => { setUrl(e.target.value); setError(false) }} /></label>
+      {error && <p>请输入完整的 HTTP、HTTPS 网址、相对路径或以 # 开头的锚点。</p>}
       <div className="actions">
         {existing && <button type="button" onClick={() => { editor.chain().focus().extendMarkRange('link').unsetLink().run(); close() }}><Unlink2 />移除链接</button>}
         <button type="button" onClick={close}>取消</button>

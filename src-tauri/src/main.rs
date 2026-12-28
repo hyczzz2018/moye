@@ -2,6 +2,7 @@
 
 mod dialog;
 mod files;
+mod links;
 
 use files::{DocStore, is_document};
 use serde::Deserialize;
@@ -40,6 +41,11 @@ enum Action {
     Drag,
     Resize {
         edge: String,
+    },
+    FollowLink {
+        base: String,
+        target: String,
+        web: bool,
     },
     IsMaximized,
     Minimize,
@@ -154,6 +160,9 @@ impl App {
                 if window.is_decorated() != visible || cfg!(target_os = "macos") {
                     set_titlebar(window, visible);
                 }
+            }
+            Action::FollowLink { base, target, web } => {
+                return Ok(json!(links::follow(&mut self.store, &base, &target, web)?));
             }
             Action::IsMaximized => return Ok(json!(window.is_maximized())),
             Action::Minimize => window.set_minimized(true),

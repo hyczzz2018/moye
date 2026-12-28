@@ -23,6 +23,7 @@ export const groups: ReadonlyArray<readonly [string, readonly Binding[]]> = [
     ['deleteWord', '删除单词', 'Ctrl+Shift+D'],
     ['top', '跳到文首', 'Ctrl+Home', 'Cmd+↑'], ['jumpSelection', '跳到选区', 'Ctrl+J'],
     ['bottom', '跳到文末', 'Ctrl+End', 'Cmd+↓'],
+    ['back', '返回跳转前的位置', 'Alt+←', 'Cmd+Alt+←'],
     ['globalSearch', '全局搜索', 'Ctrl+Shift+F'],
     ['find', '查找', 'Ctrl+F'], ['next', '查找下一个', 'F3', 'Cmd+G'],
     ['prev', '查找上一个', 'Shift+F3', 'Cmd+Shift+G'], ['replace', '替换', 'Ctrl+H'],
@@ -85,12 +86,12 @@ function buildKeymap(apple: boolean) {
 const maps = [buildKeymap(false), buildKeymap(true)]
 const physical: Record<string, string> = {
   BracketLeft: '[', BracketRight: ']', Backquote: '`', Backslash: '\\', Slash: '/',
-  Minus: '-', Equal: '=', Comma: ',', ArrowUp: '↑', ArrowDown: '↓',
+  Minus: '-', Equal: '=', Comma: ',', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓',
 }
 const fallback: Record<string, string> = {
   '{': '[', '}': ']', '~': '`', '|': '\\', '+': '=', '_': '-', '?': '/', '!': '1',
   '@': '2', '#': '3', '%': '5', ')': '0', '，': ',', '【': '[', '】': ']', '、': '\\',
-  ArrowUp: '↑', ArrowDown: '↓',
+  ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓',
 }
 export function actionFor(e: KeyboardEvent, apple = mac): string | undefined {
   if (e.isComposing || e.keyCode === 229 || e.defaultPrevented || (!apple && e.getModifierState?.('AltGraph'))) return

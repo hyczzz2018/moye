@@ -209,3 +209,13 @@ it('keeps the anchor when a paragraph immediately precedes the target', () => {
   expect(open(input).querySelectorAll('[data-md-anchor]')).toHaveLength(1)
   expect(roundTrip()).toContain('<a id="next"></a>')
 })
+
+it('preserves link targets and exposes the modifier without changing Markdown titles', () => {
+  const input = '[源码](../src/Example.vue) · [笔记](<My Notes/一.md> "说明")'
+  const dom = open(input)
+  const links = dom.querySelectorAll('a')
+  expect(links[0].getAttribute('href')).toBe('../src/Example.vue')
+  expect(links[0].title).toContain('单击打开')
+  expect(links[1].title).toContain('说明')
+  expect(roundTrip()).toEqual(input)
+})
