@@ -4,6 +4,10 @@
 
 ## 未发布
 
+## 0.3.2（2026-12-28）
+
+[下载安装包与 SHA-256 校验文件](https://github.com/hyczzz2018/moye/releases/tag/v0.3.2) · [三端构建记录](https://github.com/hyczzz2018/moye/actions/runs/52214119486)
+
 ### 修复
 
 - 带独立空锚点 `<a id="…"></a>` 或 `<a name="…"></a>` 的文档可直接进入编辑模式。点击目录中的 `#锚点` 链接即可跳转。编辑后保存会保留锚点和链接，无需修改已有文档。[PR #4](https://github.com/hyczzz2018/moye/pull/4)
