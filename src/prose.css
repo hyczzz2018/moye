@@ -42,7 +42,18 @@
 }
 .tiptap strong { font-weight: 650; color: var(--ink); }
 .tiptap a { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; cursor: text; }
-.tiptap a[href^="#"] { cursor: pointer; }
+.tiptap a[href]:not([href=""]) {
+  cursor: pointer;
+  border-radius: 3px;
+  transition: background-color 120ms ease;
+}
+.tiptap a[href]:not([href=""]):hover {
+  background-color: var(--tint);
+  text-decoration-thickness: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tiptap a[href]:not([href=""]) { transition: none; }
+}
 .tiptap .markdown-anchor {
   color: var(--muted);
   font: 12px/1.6 var(--mono);

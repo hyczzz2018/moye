@@ -4,6 +4,10 @@
 
 ## 未发布
 
+### 修复
+
+- 修复切换标签、打开其他文件、全局搜索跳转以及调用外部程序后缺少返回记录的问题。在墨页中按 Alt + ←（macOS 用 ⌘ ⌥ ←）可返回原文的光标和滚动位置。已关闭的标签页会跳过。链接悬停时显示手形指针和轻微高亮，单击仍可编辑文字。[PR #11](https://github.com/hyczzz2018/moye/pull/11)
+
 ## 0.4.0（2026-12-28）
 
 [下载安装包与 SHA-256 校验文件](https://github.com/hyczzz2018/moye/releases/tag/v0.4.0) · [Windows 与 macOS 构建](https://github.com/hyczzz2018/moye/actions/runs/52265930252) · [Linux 构建](https://github.com/hyczzz2018/moye/actions/runs/52266756530)
