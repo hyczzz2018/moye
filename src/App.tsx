@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
-import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import {
   BookOpen, Check, CodeXml, Ellipsis, FilePlus2, FileText, FolderOpen, Maximize, Focus,
   Minimize, PanelLeftOpen, PencilLine, Save, SaveAll, Search, Settings2, Keyboard, X, AlignCenter,
@@ -23,21 +21,6 @@ import { hint } from './shortcuts'
 
 type Dialog = 'globalSearch' | 'quick' | 'preferences' | 'help' | 'image' | 'link'
 type Settings = { prefs: Preferences; update: (next: Partial<Preferences>) => void }
-
-// Apply focus shading as a view decoration, never as a document edit.
-const readingKey = new PluginKey('reading')
-const focusShading = new Plugin({
-  key: readingKey,
-  props: {
-    decorations(state) {
-      const { $head } = state.selection
-      if (!$head.depth) return null
-      return DecorationSet.create(state.doc, [
-        Decoration.node($head.before(1), $head.after(1), { class: 'reading' }),
-      ])
-    },
-  },
-})
 
 // Keep the old explicit light/dark choice. New profiles track the OS.
 function preferences(): Preferences {
@@ -201,11 +184,6 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
     refresh()
     return () => clearTimeout(tick.current)
   }, [source])
-  useEffect(() => {
-    if (!focus || source) return
-    editor.registerPlugin(focusShading)
-    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(readingKey) }
-  }, [editor, focus, source])
   useEffect(() => {
     if (active && !manager.searchTarget && !closing && !dialog && !finding && (!initial.sample || focus || typewriter || source || manager.tabs.length > 1)) refocus()
     if (active && !manager.searchTarget) followCursor()
@@ -396,7 +374,7 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
         <button onClick={toggleSource} title="切换编辑模式">{source ? 'Markdown 源码' : 'Markdown'}</button>
         {source && !focus && <Tool icon={Search} title="查找与替换" action={() => search()} />}
         {typewriter && <button title="退出打字机模式 · F9" onClick={() => run('typewriter')}><AlignCenter />打字机</button>}
-        <button title="专注模式 · F8" onClick={() => run('focus')}>
+        <button title={focus ? '退出专注 · F8 或 Esc' : '专注模式 · 隐藏侧栏和工具栏，按 F8 退出'} onClick={() => run('focus')}>
           {focus ? <><Minimize />退出专注</> : <><Focus />专注</>}
         </button>
       </footer>

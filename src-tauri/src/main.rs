@@ -41,6 +41,7 @@ enum Action {
     Resize {
         edge: String,
     },
+    IsMaximized,
     Minimize,
     Maximize,
     Startup,
@@ -154,6 +155,7 @@ impl App {
                     set_titlebar(window, visible);
                 }
             }
+            Action::IsMaximized => return Ok(json!(window.is_maximized())),
             Action::Minimize => window.set_minimized(true),
             Action::Maximize => window.set_maximized(!window.is_maximized()),
             Action::Drag => window.drag_window().map_err(|err| err.to_string())?,

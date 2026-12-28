@@ -88,9 +88,6 @@ dialog .modal-title svg.lucide { width: 14px; height: 14px; stroke-width: 2; }
 }
 .math-block.is-empty::before { content: attr(data-placeholder); pointer-events: none; position: absolute; inset-inline: 0; color: var(--faint); }
 .typewriter .tiptap, .typewriter .source { padding-block: calc(50vh - 90px); }
-.focus .tiptap:has(.reading) > :not(.reading) { opacity: .43; }
-.focus .tiptap:has(.reading) > :hover:not(.reading) { opacity: .8; }
-.focus .tiptap > * { transition: opacity .16s; }
 .app .toolbar .icon-btn { color: var(--body); }
 .app .toolbar .icon-btn[aria-pressed=true] { background: var(--control); box-shadow: var(--bevel); color: var(--accent); }
 @container (max-width: 562px) {
