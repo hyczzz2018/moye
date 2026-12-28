@@ -4,6 +4,10 @@
 
 ## 未发布
 
+## 0.4.0（2026-12-28）
+
+[下载安装包与 SHA-256 校验文件](https://github.com/hyczzz2018/moye/releases/tag/v0.4.0) · [Windows 与 macOS 构建](https://github.com/hyczzz2018/moye/actions/runs/52265930252) · [Linux 构建](https://github.com/hyczzz2018/moye/actions/runs/52266756530)
+
 [PR #7：外观设置、皮肤与全局搜索](https://github.com/hyczzz2018/moye/pull/7)
 
 ### 新增
