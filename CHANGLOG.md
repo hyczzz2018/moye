@@ -4,6 +4,11 @@
 
 ## 未发布
 
+### 修复
+
+- 带独立空锚点 `<a id="…"></a>` 或 `<a name="…"></a>` 的文档可直接进入编辑模式。点击目录中的 `#锚点` 链接即可跳转。编辑后保存会保留锚点和链接，无需修改已有文档。[PR #4](https://github.com/hyczzz2018/moye/pull/4)
+- 支持正文和表格单元格内的 `<br>` 换行，修复相邻表格在保存后多出空段落的问题。切换编辑模式遇到暂不支持的语法时会提示行号。
+
 ## 0.3.1（2026-12-23）
 
 [下载安装包与 SHA-256 校验文件](https://github.com/hyczzz2018/moye/releases/tag/v0.3.1) · [Windows 和 Linux 构建](https://github.com/hyczzz2018/moye/actions/runs/51307481747) · [macOS 通用版构建](https://github.com/hyczzz2018/moye/actions/runs/51311004019)
