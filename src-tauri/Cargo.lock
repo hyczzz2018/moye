@@ -1238,6 +1238,7 @@ dependencies = [
  "dirs 6.0.0",
  "gtk",
  "muda",
+ "objc2-app-kit",
  "rfd",
  "serde",
  "serde_json",

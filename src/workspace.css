@@ -59,7 +59,7 @@ dialog .modal-title svg.lucide { width: 14px; height: 14px; stroke-width: 2; }
 .quick-results button { width: 100%; justify-content: flex-start; padding: 8px 11px; height: auto; text-align: left; gap: 12px; }
 .quick-results button[aria-current=true] { background: var(--tint); color: var(--strong); }
 .quick-results span, .quick-results small { overflow: hidden; text-overflow: ellipsis; }
-.quick-results small { display: block; font-size: 11px; color: var(--muted); }
+.quick-results small { display: block; font-size: 12px; color: var(--muted); }
 .tiptap { line-height: 1.92; letter-spacing: .012em; padding-top: clamp(38px, 5.6vh, 63px); }
 .tiptap h1 { letter-spacing: -.018em; font-size: 2.08em; font-weight: 690; }
 .tiptap h2 { font-weight: 640; letter-spacing: -.01em; }
@@ -108,3 +108,62 @@ dialog .modal-title svg.lucide { width: 14px; height: 14px; stroke-width: 2; }
 @media (prefers-reduced-transparency: reduce) {
   .app aside, .app dialog, .popover { background: var(--panel); backdrop-filter: none; }
 }
+
+/* Shared preference controls. */
+.prefs-dialog .switch button { padding-inline: 10px; }
+button.preference-toggle {
+  width: 40px; height: 23px; border-radius: 14px; padding: 3px;
+  background: var(--muted); justify-content: flex-start;
+}
+button.preference-toggle:hover:enabled { background: var(--body); }
+button.preference-toggle[aria-checked=true] { background: var(--accent); }
+button.preference-toggle[aria-checked=true]:hover { background: var(--strong); }
+.preference-toggle::after {
+  content: ''; width: 17px; height: 17px; border-radius: 50%;
+  background: white; box-shadow: 0 1px 3px #0003;
+}
+.preference-toggle[aria-checked=true]::after { transform: translateX(17px); }
+@media (prefers-reduced-motion: no-preference) {
+  .preference-toggle::after { transition: transform .15s; }
+}
+@media (max-width: 410px) {
+  .prefs-dialog .switch button { padding-inline: 7px; }
+  .prefs-dialog .switch svg.lucide { display: none; }
+}
+
+/* Native traffic lights stay the same size when the web view zooms. */
+[data-frame=mac] .brand, [data-frame=mac] > main:first-child header { padding-left: var(--traffic-space); }
+[data-frame=mac] .brand { gap: 6px; padding-right: 10px; }
+[data-frame=mac] .brand strong { white-space: nowrap; }
+[data-frame=mac] .brand img { flex-shrink: 1; min-width: 0; object-fit: contain; }
+[data-frame] header > .grow { min-width: 24px; align-self: stretch; }
+.focus-handle { display: flex; justify-content: flex-end; flex: none; min-height: 33px; padding-right: 6px; }
+.window-controls { display: flex; flex: none; gap: 2px; }
+.window-controls button:last-child:hover { background: #c83240; color: white; }
+.window-controls svg.lucide { width: 14px; height: 14px; }
+@container (max-width: 460px) {
+  [data-frame=custom] header { gap: 3px; padding-inline: 6px; }
+  [data-frame=custom] header .switch button { padding-inline: 5px; }
+  [data-frame=custom] .window-controls { gap: 0; }
+  [data-frame=custom] .window-controls button { min-width: 26px; width: 26px; }
+}
+.resize-edge { position: fixed; z-index: 60; }
+.edge-n, .edge-s { left: 7px; right: 7px; height: 4px; cursor: ns-resize; }
+.edge-w, .edge-e { top: 7px; bottom: 7px; width: 4px; cursor: ew-resize; }
+.edge-ne, .edge-sw, .edge-nw, .edge-se { width: 7px; height: 7px; }
+.edge-n, .edge-ne, .edge-nw { top: 0; }
+.edge-s, .edge-se, .edge-sw { bottom: 0; }
+.edge-w, .edge-nw, .edge-sw { left: 0; }
+.edge-e, .edge-ne, .edge-se { right: 0; }
+.edge-ne, .edge-sw { cursor: nesw-resize; }
+.edge-nw, .edge-se { cursor: nwse-resize; }
+
+.global-search { width: min(620px, 92vw); }
+.global-search .search-summary {
+  display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin: 10px 0; font-size: 12px; color: var(--muted);
+}
+.global-search .quick-results { max-height: min(420px, 50vh); }
+.global-search .quick-results span { flex: 1; min-width: 0; }
+.global-search .quick-results span small { margin-top: 3px; font-size: 13px; }
+.global-search mark { color: var(--strong); background: var(--tint); font-weight: 650; }

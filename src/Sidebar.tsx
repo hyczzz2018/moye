@@ -1,14 +1,23 @@
 import { useState } from 'react'
 import {
-  AlignLeft, Check, Clock3, FileText, FolderOpen, Moon, PanelLeftClose, Plus, Sun,
+  AlignLeft, Check, Clock3, FileText, FolderOpen, Monitor, Moon, PanelLeftClose, Plus, Sun,
   Type, Minus, BookOpen, FolderTree, Folder, ChevronRight, Keyboard,
 } from 'lucide-react'
-import { basename, desktop, mod } from './files'
+import { basename, desktop, mod, type Theme } from './files'
 import type { Heading } from './document'
 import { Popover, Tool } from './ui'
 import { hint } from './shortcuts'
 
-export type Preferences = { dark: boolean; size: number; serif: boolean; sidebar: boolean }
+export const skins = [
+  { id: 'orchid', name: '幽兰' },
+  { id: 'paper', name: '素笺' },
+  { id: 'sky', name: '天青' },
+  { id: 'mist', name: '紫烟' },
+] as const
+export type Preferences = {
+  theme: Theme; skin: typeof skins[number]['id']; editorSkin: boolean; titlebar: boolean
+  size: number; serif: boolean; sidebar: boolean
+}
 export type Request = 'new' | 'open' | 'quit' | 'sample' | 'tab' | { path: string }
 export type Panel = 'outline' | 'articles' | 'tree'
 
@@ -17,6 +26,8 @@ export function Sidebar({ items, current, jump, recents, request, prefs, update,
   request: (action: Request) => void; prefs: Preferences; update: (value: Partial<Preferences>) => void
   panel: Panel; setPanel: (panel: Panel) => void; path: string; help: () => void
 }) {
+  const nextTheme = { system: 'light', light: 'dark', dark: 'system' } as const
+  const labels = { system: '系统', light: '浅色', dark: '深色' }
   const [appearance, setAppearance] = useState(false)
   const baseLevel = items.reduce((a, b) => Math.min(a, b.level), 6)
   const dirs = new Map<string,string[]>()
@@ -82,7 +93,9 @@ export function Sidebar({ items, current, jump, recents, request, prefs, update,
       </div>
       <div className="grow" />
       <Tool icon={Keyboard} title="快捷键速查 · F1" action={help} />
-      <Tool icon={prefs.dark ? Sun : Moon} title={prefs.dark ? '切换浅色' : '切换深色'} action={() => update({ dark: !prefs.dark })} />
+      <Tool icon={{ system: Monitor, light: Sun, dark: Moon }[prefs.theme]}
+        title={labels[prefs.theme] + ' · 切换到' + labels[nextTheme[prefs.theme]]}
+        action={() => update({ theme: nextTheme[prefs.theme] })} />
     </div>
   </aside>
 }

@@ -1,0 +1,80 @@
+/* Previews and workspaces share palette values. Orchid keeps the original UI. */
+.skin-sample[data-skin=orchid] { --paper: #fff; --panel: #e4eae9; --accent: #16786b; }
+.dark .skin-sample[data-skin=orchid] { --paper: #1d1e21; --panel: #293532; --accent: #75cdb9; }
+
+.app[data-skin=paper], .skin-sample[data-skin=paper] {
+  --paper: #f5efdf; --panel: #ebe2ce; --code: #eee6d4;
+  --ink: #352c22; --body: #493e30; --muted: #62523f; --faint: #6b5c47;
+  --accent: #80582e; --strong: #684320; --action: #866036;
+}
+.app.dark[data-skin=paper], .dark .skin-sample[data-skin=paper] {
+  --paper: #24201b; --panel: #332d25; --code: #302a23;
+  --ink: #f5ebd7; --body: #dfd3bd; --muted: #bcae98; --faint: #a3947e;
+  --accent: #dfb982; --strong: #f0ce98; --action: #825e36;
+}
+.app[data-skin=sky], .skin-sample[data-skin=sky] {
+  --paper: #e5edf3; --panel: #d7e3ec; --code: #dce7ef;
+  --ink: #203343; --body: #344857; --muted: #45596a; --faint: #4d6070;
+  --accent: #365f7d; --strong: #244b68; --action: #416a86;
+}
+.app.dark[data-skin=sky], .dark .skin-sample[data-skin=sky] {
+  --paper: #19232b; --panel: #24333f; --code: #212f3b;
+  --ink: #e2eef7; --body: #cddce7; --muted: #a1b7c8; --faint: #869eb0;
+  --accent: #98c6e4; --strong: #bbdef5; --action: #3d6683;
+}
+.app[data-skin=mist], .skin-sample[data-skin=mist] {
+  --paper: #eee9f3; --panel: #e3daeb; --code: #e7dfed;
+  --ink: #362c41; --body: #493f55; --muted: #594c65; --faint: #62556e;
+  --accent: #705284; --strong: #553c6a; --action: #785c8c;
+}
+.app.dark[data-skin=mist], .dark .skin-sample[data-skin=mist] {
+  --paper: #231f2a; --panel: #322c3c; --code: #2e2837;
+  --ink: #f0e7f6; --body: #ded0e6; --muted: #b9abc7; --faint: #a090af;
+  --accent: #ceb1e6; --strong: #e2c9f4; --action: #705786;
+}
+
+.app[data-skin]:not([data-skin=orchid]) {
+  --tint: color-mix(in srgb, var(--accent) 14%, transparent);
+  --hover: color-mix(in srgb, var(--ink) 6%, transparent);
+  --line: color-mix(in srgb, var(--ink) 12%, transparent);
+  --veil: color-mix(in srgb, var(--paper) 95%, transparent);
+  --control: color-mix(in srgb, var(--paper) 78%, white);
+  background: radial-gradient(ellipse 40% 70% at 0 100%, var(--tint), transparent), var(--panel);
+}
+.app.dark[data-skin]:not([data-skin=orchid]) {
+  --control: color-mix(in srgb, var(--panel) 86%, white);
+}
+.app:not([data-skin=orchid]) aside { background: color-mix(in srgb, var(--paper) 24%, transparent); }
+.app:not([data-skin=orchid]) .landscape { filter: grayscale(1); mix-blend-mode: luminosity; }
+.app:not([data-skin=orchid]) button.primary {
+  background: var(--action);
+  box-shadow: var(--bevel);
+}
+.app:not([data-skin=orchid]) button.primary:hover:enabled {
+  background: color-mix(in srgb, var(--action) 90%, black);
+}
+.app:not([data-skin=orchid]) ::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.app:not([data-skin=orchid]) .tiptap blockquote { border-left-color: var(--accent); }
+
+.skin-options { display: flex; gap: 5px; }
+.skin-options button {
+  flex-direction: column; gap: 4px; height: auto; padding: 5px;
+  font-size: 13px; color: var(--muted);
+}
+.skin-options button[aria-pressed=true] { color: var(--strong); font-weight: 600; }
+.skin-sample {
+  display: flex; align-items: center; justify-content: flex-end;
+  width: clamp(35px, 11vw, 48px); height: 31px; border-radius: 6px; padding-right: 5px;
+  background: linear-gradient(to right, var(--panel) 27%, var(--paper) 27%);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.skin-sample::before {
+  content: ''; width: 3px; height: 14px; border-radius: 2px;
+  margin: 0 auto 0 11%; background: var(--accent);
+}
+.skin-options [aria-pressed=true] .skin-sample { outline: 2px solid var(--accent); outline-offset: 1px; }
+.skin-sample svg.lucide { width: 15px; height: 15px; color: var(--accent); stroke-width: 2.5; }
+@media (max-width: 360px) {
+  .skin-options { gap: 1px; }
+  .skin-options button { padding-inline: 3px; }
+}

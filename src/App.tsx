@@ -6,11 +6,14 @@ import {
   BookOpen, Check, CodeXml, Ellipsis, FilePlus2, FileText, FolderOpen, Maximize, Focus,
   Minimize, PanelLeftOpen, PencilLine, Save, SaveAll, Search, Settings2, Keyboard, X, AlignCenter,
 } from 'lucide-react'
-import { desktop } from './files'
+import { desktop, mac } from './files'
+import { WindowControls, ResizeEdges, dragHeader } from './WindowControls'
 import { tabName, useFiles, useTabs, type Tab, type Tabs } from './useFiles'
 import { outline, richText, sourceFirst, wordCount, type Heading } from './document'
 import { makeExtensions, sourceIssueLine } from './markdown'
-import { Sidebar, type Preferences, type Panel } from './Sidebar'
+import { Sidebar, skins, type Preferences, type Panel } from './Sidebar'
+import { GlobalSearch } from './GlobalSearch'
+import { findHits } from './find'
 import { FindBar } from './FindBar'
 import { LinkDialog, Toolbar } from './Toolbar'
 import { Modal, Popover, Tool } from './ui'
@@ -18,7 +21,7 @@ import { ImageDialog, PreferencesDialog, QuickOpen, ShortcutHelp } from './Dialo
 import { useKeyboard } from './keyboard'
 import { hint } from './shortcuts'
 
-type Dialog = 'quick' | 'preferences' | 'help' | 'image' | 'link'
+type Dialog = 'globalSearch' | 'quick' | 'preferences' | 'help' | 'image' | 'link'
 type Settings = { prefs: Preferences; update: (next: Partial<Preferences>) => void }
 
 // Apply focus shading as a view decoration, never as a document edit.
@@ -36,32 +39,67 @@ const focusShading = new Plugin({
   },
 })
 
+// Keep the old explicit light/dark choice. New profiles track the OS.
 function preferences(): Preferences {
-  const defaults = { dark: matchMedia('(prefers-color-scheme: dark)').matches, size: 17, serif: false, sidebar: innerWidth > 710 }
-  try { return { ...defaults, ...JSON.parse(localStorage.getItem('moye.prefs') || '{}') } }
-  catch { return defaults }
+  const defaults: Preferences = {
+    theme: 'system', skin: 'orchid', editorSkin: true, titlebar: false,
+    size: 17, serif: false, sidebar: innerWidth > 710,
+  }
+  try {
+    const { dark, theme, skin, editorSkin, titlebar, ...rest } = JSON.parse(localStorage.getItem('moye.prefs') || '{}')
+    const legacy = typeof dark === 'boolean' ? (dark ? 'dark' : 'light') : 'system'
+    return {
+      ...defaults, ...rest,
+      skin: skins.find(item => item.id === skin)?.id ?? defaults.skin,
+      theme: theme === 'system' || theme === 'light' || theme === 'dark' ? theme : legacy,
+      editorSkin: typeof editorSkin === 'boolean' ? editorSkin : defaults.editorSkin,
+      titlebar: typeof titlebar === 'boolean' ? titlebar : defaults.titlebar,
+    }
+  } catch { return defaults }
+}
+
+// Resolve the palette once per window. OS changes never overwrite the saved choice.
+function useAppearance({ theme, titlebar }: Preferences) {
+  const media = useMemo(() => matchMedia('(prefers-color-scheme: dark)'), [])
+  const [systemDark, setSystemDark] = useState(media.matches)
+  useEffect(() => {
+    if (theme !== 'system') return
+    const sync = () => setSystemDark(media.matches)
+    media.addEventListener('change', sync)
+    sync()
+    return () => media.removeEventListener('change', sync)
+  }, [media, theme])
+  useEffect(() => { void desktop?.Appearance(theme) }, [theme])
+  const nativeTitlebar = useRef(true)
+  useEffect(() => {
+    if (titlebar === nativeTitlebar.current) return
+    nativeTitlebar.current = titlebar
+    void desktop?.Titlebar(titlebar)
+  }, [titlebar])
+  return theme === 'system' ? systemDark : theme === 'dark'
 }
 
 export function App() {
   const manager = useTabs()
   const [prefs, setPrefs] = useState(preferences)
+  const dark = useAppearance(prefs)
   function update(next: Partial<Preferences>) {
     const options = { ...prefs, ...next }
     setPrefs(options)
     try { localStorage.setItem('moye.prefs', JSON.stringify(options)) } catch { /* ephemeral profile */ }
   }
   return <>{manager.tabs.map(session =>
-    <Workspace key={session.id} session={session} manager={manager} prefs={prefs} update={update} />
+    <Workspace dark={dark} key={session.id} session={session} manager={manager} prefs={prefs} update={update} />
   )}</>
 }
 
-function Workspace({ session, manager, prefs, update }: Settings & { session: Tab; manager: Tabs }) {
+function Workspace({ session, manager, prefs, update, dark }: Settings & { dark: boolean; session: Tab; manager: Tabs }) {
   const initial = session.note
   const active = session.id === manager.active
   const [source, setSource] = useState(() => sourceFirst(initial.path, initial.text))
   const [focus, setFocus] = useState(false)
   const [typewriter, setTypewriter] = useState(false)
-  const [finding, setFinding] = useState<{action: string; seq: number}>()
+  const [finding, setFinding] = useState<{action: string; seq: number; initialQuery?: string}>()
   const [dialog, setDialog] = useState<Dialog>()
   const [more, setMore] = useState(false)
   const [panel, setPanel] = useState<Panel>('outline')
@@ -99,6 +137,24 @@ function Workspace({ session, manager, prefs, update }: Settings & { session: Ta
     }
     return () => { live = false }
   }, [active, files.path, panel, dialog])
+  useEffect(() => {
+    manager.readers.set(session.id, () => source ? area.current!.value : editor.state.doc)
+    return () => { manager.readers.delete(session.id) }
+  }, [manager.readers, session.id, source, editor])
+
+  // Wait for the destination editor to mount. A disk match may only exist
+  // in Markdown syntax (e.g. a link URL), in which case reveal the source.
+  useEffect(() => {
+    const target = manager.searchTarget
+    if (!active || target?.id !== session.id) return
+    if (!source && !findHits(editor.state.doc, target.query).length && findHits(read(), target.query).length) {
+      toggleSource()
+      return
+    }
+    setFinding({ action: 'globalSearch', seq: 1, initialQuery: target.query })
+    manager.setSearchTarget(undefined)
+  }, [active, session.id, manager.searchTarget, source])
+
   function locate(pos: number, headings = items) {
     let i = 0
     while (i + 1 < headings.length && headings[i + 1].pos <= pos) i++
@@ -151,8 +207,8 @@ function Workspace({ session, manager, prefs, update }: Settings & { session: Ta
     return () => { if (!editor.isDestroyed) editor.unregisterPlugin(readingKey) }
   }, [editor, focus, source])
   useEffect(() => {
-    if (active && !closing && !dialog && !finding && (!initial.sample || focus || typewriter || source || manager.tabs.length > 1)) refocus()
-    if (active) followCursor()
+    if (active && !manager.searchTarget && !closing && !dialog && !finding && (!initial.sample || focus || typewriter || source || manager.tabs.length > 1)) refocus()
+    if (active && !manager.searchTarget) followCursor()
     return () => cancelAnimationFrame(frame.current)
   }, [active, focus, typewriter, source, closing])
   useEffect(() => {
@@ -206,12 +262,12 @@ function Workspace({ session, manager, prefs, update }: Settings & { session: Ta
     setSource(!source)
     requestAnimationFrame(() => {
       const to = (source ? scroll : area).current
-      if (to && !typewriter) to.scrollTop = fraction * (to.scrollHeight - to.clientHeight)
+      if (to && !typewriter && !manager.searchTarget) to.scrollTop = fraction * (to.scrollHeight - to.clientHeight)
     })
   }
   function closeFind() { setFinding(undefined); refocus() }
   function closeDialog() { setDialog(undefined); refocus() }
-  function search(action = 'find') { setFinding(last => ({ action, seq: 1 + (last?.seq ?? 0) })) }
+  function search(action = 'find') { setFinding(last => ({ ...last, action, seq: 1 + (last?.seq ?? 0) })) }
   function full() {
     if (desktop) void desktop.Fullscreen().then(manager.setFullscreen).catch(() => notify('无法切换全屏'))
     else if (document.fullscreenElement) void document.exitFullscreen()
@@ -242,6 +298,7 @@ function Workspace({ session, manager, prefs, update }: Settings & { session: Ta
         setFocus(false); update({ sidebar: true }); setPanel(id)
         break
       case 'sidebar': setFocus(false); update({ sidebar: focus || !prefs.sidebar }); break
+      case 'globalSearch': setFinding(undefined); setDialog('globalSearch'); break
       case 'quick': case 'preferences': case 'help': setDialog(id); break
       case 'link': case 'image':
         if (source) return false
@@ -272,16 +329,24 @@ function Workspace({ session, manager, prefs, update }: Settings & { session: Ta
   const isSample = initial.sample && !files.path
   const menuItems = [
     ['new', '新建文档', FilePlus2], ['open', '打开文件', FolderOpen], ['quick', '快速打开', Search],
+    ['globalSearch', '全局搜索', Search],
     ['saveAs', '另存为', SaveAll], ['focus', '专注模式', Focus], ['typewriter', '打字机模式', AlignCenter],
     ['fullscreen', '切换全屏', Maximize], ['preferences', '偏好设置', Settings2],
     ['help', '键盘快捷键', Keyboard], ['sample', '使用指南', BookOpen],
   ] as const
-  return <div hidden={!active} className={'app' + (prefs.dark ? ' dark' : '') + (focus ? ' focus' : '') +
+  const integrated = desktop && !prefs.titlebar && !manager.fullscreen
+  const controls = integrated && !mac && <WindowControls quit={manager.quit} />
+  return <div hidden={!active} onMouseDown={integrated ? dragHeader : undefined}
+    data-skin={prefs.skin}
+    data-frame={integrated ? (mac ? 'mac' : 'custom') : undefined}
+    className={'app' + (dark ? ' dark' : '') + (focus ? ' focus' : '') +
       (typewriter ? ' typewriter' : '') + (prefs.serif ? ' serif' : '')}
-    style={{ '--font-size': prefs.size + 'px' } as CSSProperties}>
+    style={{ '--font-size': prefs.size + 'px', '--traffic-space': 8800 / manager.zoom + 'px' } as CSSProperties}>
+    {integrated && !mac && <ResizeEdges />}
     {!focus && prefs.sidebar && <Sidebar items={items} current={current} jump={jump} recents={paths}
       request={files.request} prefs={prefs} update={update} path={files.path} panel={panel} setPanel={setPanel} help={() => run('help')} />}
     <main>
+      {focus && integrated && <div className="focus-handle">{controls}</div>}
       {!focus && <header>
         {!prefs.sidebar && <Tool title={'展开侧栏 · ' + hint('sidebar')} icon={PanelLeftOpen} action={() => run('sidebar')} />}
         <button className="filename" title={(files.path || files.name) + ' · ' + hint('quick')} onClick={() => run('quick')}>
@@ -301,6 +366,7 @@ function Workspace({ session, manager, prefs, update }: Settings & { session: Ta
               <Icon />{label}<kbd>{hint(action)}</kbd></button>)}
           </Popover>}
         </div>
+        {controls}
       </header>}
       {!focus && manager.tabs.length > 1 && <div className="doc-tabs" role="tablist" aria-label="打开的文档">
         {manager.tabs.map(t => <div className="doc-tab" key={t.id} data-selected={t.id === session.id}>
@@ -310,8 +376,8 @@ function Workspace({ session, manager, prefs, update }: Settings & { session: Ta
         </div>)}
       </div>}
       {!focus && !source && <Toolbar editor={editor} find={() => search()} insert={setDialog} />}
-      <div className="workspace">
-        {finding && active && <FindBar editor={editor} signal={finding} source={source ? area.current : null} onClose={closeFind} />}
+      <div className="workspace" data-editor-skin={prefs.editorSkin}>
+        {finding && active && !manager.searchTarget && <FindBar editor={editor} signal={finding} source={source ? area.current : null} onClose={closeFind} />}
         <div className="scroll" ref={scroll} hidden={source}>
           <EditorContent editor={editor} />
         </div>
@@ -345,6 +411,11 @@ function Workspace({ session, manager, prefs, update }: Settings & { session: Ta
     </Modal> : active && <>
       {dialog === 'preferences' && <PreferencesDialog prefs={prefs} update={update} close={closeDialog} />}
       {dialog === 'help' && <ShortcutHelp close={closeDialog} />}
+      {dialog === 'globalSearch' && <GlobalSearch manager={manager} path={files.path} close={closeDialog}
+        open={(id, path, query) => {
+          setDialog(undefined)
+          void files.openResult(id, path, query)
+        }} />}
       {dialog === 'quick' && <QuickOpen paths={paths} request={files.request} close={closeDialog} />}
       {dialog === 'image' && <ImageDialog editor={editor} close={closeDialog} />}
       {dialog === 'link' && <LinkDialog editor={editor} close={closeDialog} />}

@@ -8,7 +8,7 @@ type Props = {
   editor: Editor
   source: HTMLTextAreaElement | null
   onClose: () => void
-  signal?: { action: string; seq: number }
+  signal?: { action: string; seq: number; initialQuery?: string }
 }
 
 // Keep the latest query in this window only, never in persistent storage.
@@ -27,8 +27,8 @@ export function FindBar({ editor, source, onClose, signal }: Props) {
   const [expanded, setExpanded] = useState(false)
   const [composing, setComposing] = useState(false)
   const [replacement, setReplacement] = useState('')
-  const [position, setPosition] = useState(() => source?.selectionStart ?? editor.state.selection.from)
-  const [query, setQuery] = useState(() => selection(editor, source) || lastQuery)
+  const [position, setPosition] = useState(() => signal?.initialQuery ? 0 : source?.selectionStart ?? editor.state.selection.from)
+  const [query, setQuery] = useState(() => signal?.initialQuery || selection(editor, source) || lastQuery)
 
   const subscribe = useCallback((notify: () => void) => {
     if (source) source.addEventListener('input', notify)
@@ -57,7 +57,7 @@ export function FindBar({ editor, source, onClose, signal }: Props) {
       return
     }
     if (action === 'replace') setExpanded(true)
-    const selected = fromDocument && selection(editor, source)
+    const selected = action !== 'globalSearch' && fromDocument && selection(editor, source)
     if (selected && selected !== query) {
       setQuery(selected)
       setPosition(source?.selectionStart ?? editor.state.selection.from)
@@ -71,6 +71,11 @@ export function FindBar({ editor, source, onClose, signal }: Props) {
     if (composing) return
     lastQuery = query
     revealHit(editor, source, active)
+    if (source && active && signal?.initialQuery) {
+      const row = source.value.slice(0, active.from).split('\n').length - 1
+      const height = parseFloat(getComputedStyle(source).lineHeight)
+      source.scrollTop = Math.max(0, row * height - source.clientHeight / 2)
+    }
   }, [editor, source, active, composing, query])
 
   function move(step: number) {

@@ -6,11 +6,17 @@ type LocalFile = {
   bom: boolean
 }
 export type Note = { path: string; text: string; sample?: boolean; local?: LocalFile }
+export type Theme = 'system' | 'light' | 'dark'
 export type Host = {
+  Appearance(theme: Theme): Promise<void>
+  Titlebar(visible: boolean): Promise<void>
+  WindowAction(action: 'drag' | 'maximize' | 'minimize'): Promise<void>
+  Resize(edge: string): Promise<void>
   StartupFile(): Promise<Note | null>
   Open(): Promise<Note | null>
   OpenRecent(path: string): Promise<Note>
   Recent(): Promise<string[]>
+  SearchPeer(path: string): Promise<string>
   Siblings(path: string): Promise<string[]>
   Close(path: string): Promise<void>
   NewWindow(): Promise<void>
@@ -46,9 +52,14 @@ function nativeHost(): Host | undefined {
     })
   }
   return {
+    Appearance: theme => send('appearance', { theme }),
+    Titlebar: visible => send('titlebar', { visible }),
+    WindowAction: action => send(action),
+    Resize: edge => send('resize', { edge }),
     StartupFile: () => send('startup'),
     Open: () => send('open'),
     Recent: () => send('recent'),
+    SearchPeer: path => send('search_peer', { path }),
     Siblings: path => send('siblings', { path }),
     Close: path => send('close', { path }),
     NewWindow: () => send('new_window'),
