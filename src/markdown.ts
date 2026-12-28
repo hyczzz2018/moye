@@ -2,7 +2,7 @@ import { StarterKit } from '@tiptap/starter-kit'
 import { Markdown } from '@tiptap/markdown'
 import { Paragraph } from '@tiptap/extension-paragraph'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
-import { TableKit } from '@tiptap/extension-table'
+import { Table, TableKit, renderTableToMarkdown } from '@tiptap/extension-table'
 import { Image } from '@tiptap/extension-image'
 import { Link } from '@tiptap/extension-link'
 import { Placeholder } from '@tiptap/extension-placeholder'
@@ -21,6 +21,7 @@ import typescript from 'highlight.js/lib/languages/typescript'
 import { MathBlock } from './marks'
 import { codeBlockView } from './diagramView'
 import { diagramKind } from './diagrams'
+import { isAnchorLine, isFragment, MarkdownAnchor } from './anchors'
 
 export { insertMathBlock } from './marks'
 
@@ -44,7 +45,7 @@ const MarkdownLink = Link.extend({
   autolink: false,
   markdownLinks: true,
   defaultProtocol: 'https',
-  isAllowedUri: href => /^https?:\/\//i.test(href),
+  isAllowedUri: href => isFragment(href) || /^https?:\/\//i.test(href),
 })
 
 // Tiptap normally unwraps a lone Markdown image into a block. Inline images must
@@ -106,6 +107,14 @@ const MarkdownCodeBlock = CodeBlockLowlight.extend({
   },
 }).configure({ lowlight, enableTabIndentation: true, tabSize: 2 })
 
+// The document serializer already separates blocks. The extra outer newlines
+// from the table renderer otherwise create blank paragraphs between tables.
+const MarkdownTable = Table.extend({
+  renderMarkdown(node, helpers) {
+    return renderTableToMarkdown(node, helpers).trim()
+  },
+})
+
 export function makeExtensions() {
   return [
     StarterKit.configure({
@@ -116,13 +125,15 @@ export function makeExtensions() {
       link: false,
     }),
     InlineParagraph,
+    MarkdownAnchor,
     MarkdownCodeBlock,
     MathBlock,
     MarkdownImage,
     MarkdownLink,
     TaskList,
     TaskItem.configure({ nested: true }),
-    TableKit,
+    MarkdownTable,
+    TableKit.configure({ table: false }),
     Placeholder.configure({
       placeholder: ({ editor, node }) =>
         node.type.name === 'mathBlock' ? '输入 LaTeX 公式…' : editor.isEmpty ? '开始写作…' : '',
@@ -134,15 +145,19 @@ export function makeExtensions() {
 // Start in source mode for constructs that a round trip through the rich
 // editor could discard. Code examples are literal text, not document syntax.
 export function prefersSource(text: string): boolean {
-  if (/^\uFEFF?(---|\+\+\+)[ \t]*\r?\n(?:[\s\S]*\n)?(?:\1|\.\.\.)[ \t]*(?:\r?\n|$)/.test(text)) return true
+  return sourceIssueLine(text) !== 0
+}
+
+export function sourceIssueLine(text: string): number {
+  if (/^\uFEFF?(---|\+\+\+)[ \t]*\r?\n(?:[\s\S]*\n)?(?:\1|\.\.\.)[ \t]*(?:\r?\n|$)/.test(text)) return 1
   let fence = ''
-  let math = false
+  let math = 0
   let inContainer = false
-  for (const line of text.split(/\r?\n/)) {
+  for (const [index, line] of text.split(/\r?\n/).entries()) {
     if (!fence && /^\$\$[ \t]*$/.test(line)) {
       // A quote, table or list may consume following lines as its own body.
-      if (inContainer) return true
-      math = !math
+      if (inContainer) return index + 1
+      math = math ? 0 : index + 1
       continue
     }
     if (math) continue
@@ -157,19 +172,22 @@ export function prefersSource(text: string): boolean {
       continue
     }
     if (!line.trim()) inContainer = false
+    if (isAnchorLine(line) && !inContainer) continue
     if (/^\s*(?:>|(?:[-*+]|\d+[.)])\s)/.test(line) || line.includes('|')) inContainer = true
-    // Only the exact, balanced inline underline syntax is supported. Keep
-    // checking its inner text for unsupported constructs such as inline math.
+    // The table serializer emits <br> for multiline cells. Only allow plain
+    // break tags and continue checking the surrounding text for unsafe HTML.
     const content = line.replace(/`[^`]+`/g, '\u0000').replace(/\]\(<[^<>]*>/g, '](')
       .replace(/<u>([^<]+)<\/u>/gi, (tag, body: string, index: number, source: string) =>
         source[index - 1] === '\\' || /\u0000|!\[/.test(body) || !body.trim() ? tag : body)
     if (
-      /<(?:[!?]|\/?[a-z][\w-]*(?=[\s/>]|$))/i.test(content) ||
+      // A standalone HTML line can consume the Markdown block following it.
+      /^ {0,3}<br[ \t]*\/?>[ \t]*$/i.test(content) ||
+      /<(?:[!?]|\/?[a-z][\w-]*(?=[\s/>]|$))/i.test(content.replace(/<br[ \t]*\/?>/gi, '')) ||
       /^\s*(?:\[[^\]]+\]:|:::)/.test(content) ||
       /\[\^|\[\[|\[!\[/.test(content) ||
       /(?:^|[^\\])\$(?:\$|(?=\S)[^$]*?[^\s$\\]\$(?!\d))/.test(content) ||
       /\\(?:\[|\(|begin\{)/.test(content)
-    ) return true
+    ) return index + 1
   }
   return math
 }

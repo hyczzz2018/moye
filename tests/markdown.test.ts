@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Editor } from '@tiptap/core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { makeExtensions, prefersSource } from '../src/markdown'
+import { makeExtensions, prefersSource, sourceIssueLine } from '../src/markdown'
 
 let editor: Editor
 
@@ -127,4 +127,85 @@ describe('source mode detection', () => {
     '````md\n```\n<script>\n```\n````',
     '<https://example.com> 和 <email@example.com>',
   ])('leaves supported content in rich mode for %s', text => expect(prefersSource(text)).toBe(false))
+})
+
+describe('document navigation and common HTML in Markdown', () => {
+  it('opens a requirements document, edits a cell and retains adjacent tables and anchors', () => {
+    const md = [
+      '# 项目清单', '', '[项目列表](#items) · [筛选](#filters)', '',
+      '<a id="items"></a>', '## 项目列表', '',
+      '| 项目 | 说明 |', '| --- | --- |', '| 初稿 | 文字<br>换行 |', '',
+      '| 标记 | 类型 |', '| --- | --- |', '| A | 文本 |', '',
+      "<a name='filters'></a>", '## 筛选', '', '**条件：**', '', '- 价格 <30',
+    ].join('\n')
+    expect(prefersSource(md)).toBe(false)
+    const dom = open(md)
+    expect(dom.querySelectorAll('[data-md-anchor]')).toHaveLength(2)
+    expect(dom.querySelector('[id="items"]')).toBeNull()
+    expect(dom.querySelector('a')?.getAttribute('href')).toBe('#items')
+    expect(dom.querySelectorAll('h2')).toHaveLength(2)
+    expect(dom.querySelectorAll('table')).toHaveLength(2)
+    expect(dom.querySelector('td br')).not.toBeNull()
+    const cell = dom.querySelector('td p')!
+    editor.commands.insertContentAt(editor.view.posAtDOM(cell, 0), '新')
+    const output = roundTrip()
+    expect(output).toContain('新初稿')
+    expect(output).toContain('<a id="items"></a>')
+    expect(output).toContain("<a name='filters'></a>")
+    expect(output).toContain('文字<br>换行')
+    expect(output).toContain('[筛选](#filters)')
+    expect(prefersSource(output)).toBe(false)
+  })
+
+  it('jumps to a named section in the current document without a browser navigation', () => {
+    const dom = open('[定位](#%E7%AB%A0)\n\n<a id="章"></a>\n## 第二章')
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+    dom.querySelector('a')!.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(editor.state.selection.$from.parent.textContent).toBe('第二章')
+    expect(editor.can().undo()).toBe(false)
+  })
+
+  it.each(['<A NAME="top"></A>', "  <a id='索引-1.2'></a>", '<a id="x"> </a>'])(
+    'retains a standalone anchor %s after reopening', tag => {
+      const md = tag + '\r\n## 章节'
+      expect(prefersSource(md)).toBe(false)
+      const dom = open(md)
+      expect(dom.querySelector('h2')?.textContent).toBe('章节')
+      expect(roundTrip()).toContain(tag)
+    })
+
+  it.each(['<br>', '<br/>', '<BR />'])('keeps %s inside a table cell', br => {
+    const md = '| 标题 |\n| --- |\n| A' + br + 'B |'
+    expect(prefersSource(md)).toBe(false)
+    expect(open(md).querySelector('td br')).not.toBeNull()
+    expect(roundTrip()).toContain('A<br>B')
+  })
+
+  it('leaves HTML examples inside code alone', () => {
+    const md = '~~~html\n<a id="x"></a>\n<br>\n~~~'
+    expect(prefersSource(md)).toBe(false)
+    expect(open(md).querySelector('[data-md-anchor]')).toBeNull()
+    expect(roundTrip()).toContain('<a id="x"></a>\n<br>')
+  })
+
+  it.each(['<a id="x" onclick="run()"></a>', '<a href="file:///"></a>', '<a id="x">内容</a>',
+    '<br class="x">', '第一行<br><script>1</script>', '<a id="x"></a><iframe>'])(
+    'protects unsupported markup and reports its line: %s', html => {
+      expect(sourceIssueLine('# 标题\r\n\r\n' + html)).toBe(3)
+    })
+})
+
+it('keeps line breaks inside ordinary text', () => {
+  const input = '第一行<br/>第二行'
+  expect(prefersSource(input)).toBe(false)
+  expect(open(input).querySelector('p br')).not.toBeNull()
+  roundTrip()
+})
+
+it('keeps the anchor when a paragraph immediately precedes the target', () => {
+  const input = '[跳转](#next)\n<a id="next"></a>\n## 目标'
+  expect(prefersSource(input)).toBe(false)
+  expect(open(input).querySelectorAll('[data-md-anchor]')).toHaveLength(1)
+  expect(roundTrip()).toContain('<a id="next"></a>')
 })

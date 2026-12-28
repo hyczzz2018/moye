@@ -9,7 +9,7 @@ import {
 import { desktop } from './files'
 import { tabName, useFiles, useTabs, type Tab, type Tabs } from './useFiles'
 import { outline, richText, sourceFirst, wordCount, type Heading } from './document'
-import { makeExtensions, prefersSource } from './markdown'
+import { makeExtensions, sourceIssueLine } from './markdown'
 import { Sidebar, type Preferences, type Panel } from './Sidebar'
 import { FindBar } from './FindBar'
 import { LinkDialog, Toolbar } from './Toolbar'
@@ -178,8 +178,9 @@ function Workspace({ session, manager, prefs, update }: Settings & { session: Ta
   function toggleSource() {
     const text = read()
     if (source && text !== richText(editor, original.current)) {
-      if (prefersSource(text)) {
-        notify('文档包含暂不支持的语法。为保留原文，请在源码模式编辑。')
+      const line = sourceIssueLine(text)
+      if (line) {
+        notify('第 ' + line + ' 行包含暂不支持的语法，为保留原文，请在源码模式编辑。')
         return
       }
       try {
