@@ -98,8 +98,8 @@ jobs:
           lipo -create src-tauri/target/{aarch64,x86_64}-apple-darwin/release/moye -output "$binary"
           lipo "$binary" -verify_arch x86_64 arm64
           for size in 16 32 128 256 512; do
-            sips -z "$size" "$size" build/appicon.png --out "$icons/icon_${size}x${size}.png"
-            sips -z "$((size*2))" "$((size*2))" build/appicon.png --out "$icons/icon_${size}x${size}@2x.png"
+            sips -z "$size" "$size" build/appicon-macos.png --out "$icons/icon_${size}x${size}.png"
+            sips -z "$((size*2))" "$((size*2))" build/appicon-macos.png --out "$icons/icon_${size}x${size}@2x.png"
           done
           iconutil -c icns "$icons" -o "$app/Contents/Resources/Moye.icns"
           python3 - "$app/Contents/Info.plist" "$version" <<'PY'
