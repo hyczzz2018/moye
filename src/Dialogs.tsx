@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { FileText, FolderOpen, Search, Check, Moon, Sun, Plus, Minus } from 'lucide-react'
-import { basename, mac } from './files'
+import { FileText, FolderOpen, Search, Check, Monitor, Moon, Sun, Plus, Minus } from 'lucide-react'
+import { basename, desktop, mac } from './files'
 import { groups, hint } from './shortcuts'
 import { Modal, Tool } from './ui'
 import type { Editor } from '@tiptap/core'
-import type { Preferences, Request } from './Sidebar'
+import { skins, type Preferences, type Request } from './Sidebar'
 
 export function ShortcutHelp({ close }: { close: () => void }) {
   const [filter, setFilter] = useState('')
@@ -61,9 +61,29 @@ export function PreferencesDialog({ prefs, update, close }: {
 }) {
   return <Modal title="偏好设置" close={close} className="prefs-dialog">
     <div className="setting-row">外观<div className="switch">
-      <button aria-pressed={!prefs.dark} onClick={() => update({ dark: false })}><Sun />浅色</button>
-      <button aria-pressed={prefs.dark} onClick={() => update({ dark: true })}><Moon />深色</button>
+      <button aria-pressed={prefs.theme === 'system'} onClick={() => update({ theme: 'system' })}><Monitor />系统</button>
+      <button aria-pressed={prefs.theme === 'light'} onClick={() => update({ theme: 'light' })}><Sun />浅色</button>
+      <button aria-pressed={prefs.theme === 'dark'} onClick={() => update({ theme: 'dark' })}><Moon />深色</button>
     </div></div>
+    <div className="setting-row skin-row">皮肤
+      <div className="skin-options" role="group" aria-label="皮肤">
+        {skins.map(({ id, name }) => <button key={id} aria-pressed={prefs.skin === id}
+          onClick={() => update({ skin: id })}>
+          <span className="skin-sample" data-skin={id} aria-hidden="true">
+            {prefs.skin === id && <Check />}
+          </span>
+          {name}
+        </button>)}
+      </div>
+    </div>
+    <label className="setting-row">编辑区使用皮肤背景
+      <button type="button" className="preference-toggle" role="switch" aria-label="编辑区使用皮肤背景"
+        aria-checked={prefs.editorSkin} onClick={() => update({ editorSkin: !prefs.editorSkin })} />
+    </label>
+    {desktop && <label className="setting-row">显示独立标题栏
+      <button type="button" className="preference-toggle" role="switch" aria-label="显示独立标题栏"
+        aria-checked={prefs.titlebar} onClick={() => update({ titlebar: !prefs.titlebar })} />
+    </label>}
     <div className="setting-row">正文字体<div className="switch">
       <button aria-pressed={!prefs.serif} onClick={() => update({ serif: false })}>无衬线</button>
       <button aria-pressed={prefs.serif} onClick={() => update({ serif: true })}>衬线</button>

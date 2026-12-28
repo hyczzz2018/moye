@@ -23,6 +23,7 @@ export const groups: ReadonlyArray<readonly [string, readonly Binding[]]> = [
     ['deleteWord', '删除单词', 'Ctrl+Shift+D'],
     ['top', '跳到文首', 'Ctrl+Home', 'Cmd+↑'], ['jumpSelection', '跳到选区', 'Ctrl+J'],
     ['bottom', '跳到文末', 'Ctrl+End', 'Cmd+↓'],
+    ['globalSearch', '全局搜索', 'Ctrl+Shift+F'],
     ['find', '查找', 'Ctrl+F'], ['next', '查找下一个', 'F3', 'Cmd+G'],
     ['prev', '查找上一个', 'Shift+F3', 'Cmd+Shift+G'], ['replace', '替换', 'Ctrl+H'],
   ]],
@@ -105,4 +106,4 @@ export function actionFor(e: KeyboardEvent, apple = mac): string | undefined {
 }
 
 export const nativeKeys = new Set(['enter', 'break', 'cut', 'copy', 'paste', 'selectAll', 'undo', 'redo'])
-export const searchKeys = new Set(['find', 'replace', 'next', 'prev'])
+export const searchKeys = new Set(['globalSearch', 'find', 'replace', 'next', 'prev'])

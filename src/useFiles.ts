@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { basename, browserOpen, desktop, browserSave, type Note } from './files'
+import type { Node } from '@tiptap/pm/model'
 import type { Request } from './Sidebar'
 import help from './welcome.md?raw'
 
@@ -18,6 +19,9 @@ export function useTabs() {
   const [fullscreen, setFullscreen] = useState(false)
   const [zoom, setZoom] = useState(100)
   const closed = useRef<string[]>([])
+  // Keep live readers instead of copying the document on every keystroke.
+  const readers = useRef(new Map<number, () => Node | string>()).current
+  const [searchTarget, setSearchTarget] = useState<{ id: number; query: string }>()
   const serial = useRef(1)
   const current = tabs.find(s => s.id === active)
   const dirty = tabs.some(s => s.dirty)
@@ -62,12 +66,13 @@ export function useTabs() {
   function add(note: Note, forceNew = false) {
     const existing = tabs.find(t => (desktop && note.path && t.path === note.path) ||
       (note.sample && t.note.sample && !t.path && !t.dirty))
-    if (existing) { activate(existing.id); return }
+    if (existing) { activate(existing.id); return existing.id }
     const next = tab(++serial.current, note)
     const replace = !forceNew && current && !current.path && !current.dirty && (current.note.sample || note.path)
     setTabs(list => replace ? list.map(s => s.id === active ? next : s) : [...list, next])
     activate(next.id)
     refresh()
+    return next.id
   }
   function remove(id: number, path?: string) {
     const index = tabs.findIndex(s => s.id === id)
@@ -93,6 +98,7 @@ export function useTabs() {
     activate(tabs[(index + direction + tabs.length) % tabs.length].id)
   }
   return {
+    readers, searchTarget, setSearchTarget,
     tabs, active, activate, recents, closing, busy, lock, patch, add, step, close, remove, refresh,
     fullscreen, setFullscreen, zoom, setZoom,
     cancel: () => { setClosing(undefined); setQuitting(false) },
@@ -142,6 +148,19 @@ export function useFiles(session: Tab, manager: Tabs, read: () => string, notify
       } else notify(desktop || doc.local?.handle ? '已保存到本地' : '已请求下载副本，请检查浏览器下载列表')
     })
   }
+  // A search result may point at an untitled tab. Prefer its stable tab ID
+  // and only open from disk when no live editor owns the result.
+  function openResult(tabId: number | undefined, file: string, query: string) {
+    return run(async () => {
+      let target = tabId
+      if (target === undefined) {
+        if (!desktop) return
+        target = manager.add(await desktop.OpenRecent(file), true)
+      }
+      manager.activate(target)
+      manager.setSearchTarget({ id: target, query })
+    })
+  }
   function request(action: Request) {
     if (manager.busy) return
     if (action === 'new' || action === 'tab') return manager.add({ path: '', text: '' }, action === 'tab')
@@ -157,5 +176,5 @@ export function useFiles(session: Tab, manager: Tabs, read: () => string, notify
       if (doc) manager.add(doc)
     })
   }
-  return { name, path, dirty, saved, mark, save, request, busy: manager.busy, recents: manager.recents }
+  return { name, path, dirty, saved, mark, save, request, openResult, busy: manager.busy, recents: manager.recents }
 }

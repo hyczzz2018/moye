@@ -1,3 +1,5 @@
+@import './skins.css';
+
 * { box-sizing: border-box; }
 :root {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
@@ -10,9 +12,10 @@ body { margin: 0; overflow: hidden; }
 .app {
   --ink: #1d2024;
   --body: #36393e;
-  --muted: #666d75;
-  --faint: #818b92;
-  --paper: #fff;
+  --muted: #565f68;
+  --faint: #5e676f;
+  --orchid-paper: #fff;
+  --paper: var(--orchid-paper);
   --panel: #f3f4f6;
   --line: rgba(34, 43, 56, .095);
   --hover: rgba(17, 37, 49, .055);
@@ -42,7 +45,8 @@ body { margin: 0; overflow: hidden; }
   --body: #d5d7db;
   --muted: #a9adb8;
   --faint: #969da7;
-  --paper: #1d1e21;
+  --orchid-paper: #1d1e21;
+  --paper: var(--orchid-paper);
   --panel: #292b30;
   --line: #ffffff18;
   --hover: #ffffff10;
@@ -137,9 +141,10 @@ aside {
 nav { position: relative; z-index: 1; overflow-y: auto; padding: 17px 12px; }
 nav button { font-size: 13.5px; justify-content: flex-start; gap: 10px; width: 100%; height: 35px; border-radius: 9px; margin-bottom: 3px; }
 nav span, .filename strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-nav small { font-size: 10.5px; font-weight: 540; color: var(--faint); letter-spacing: .015em; }
+nav small { font-size: 12px; font-weight: 540; color: var(--faint); letter-spacing: .015em; }
 nav button[aria-current=true], nav button[aria-current=true]:hover { background: var(--tint); color: var(--strong); font-weight: 600; }
-nav button[aria-current=true] small { color: var(--accent); }
+nav button[aria-current=true] small { color: var(--strong); }
+.dark nav button[aria-current=true] small { color: var(--accent); }
 nav svg.lucide { width: 15px; height: 15px; color: var(--muted); }
 .subtle { padding: 6px 9px; line-height: 1.7; font-size: 13px; color: var(--muted); }
 .landscape { flex: 1 2 0; min-height: 0; background: url('/hills.svg') center bottom / 100% auto no-repeat; opacity: .76; mask-image: linear-gradient(to bottom, transparent, black 26px); -webkit-mask-image: linear-gradient(to bottom, transparent, black 26px); }
@@ -166,6 +171,11 @@ header { height: 64px; padding: 0 21px 0 26px; gap: 14px; }
 .level svg.lucide { height: 14px; width: 14px; }
 .workspace { flex: 1; position: relative; min-height: 0; }
 .scroll, .source { display: block; height: 100%; width: 100%; overflow: auto; }
+/* Only the two document surfaces opt out. Keep the find bar and controls themed. */
+.workspace[data-editor-skin=false] > :is(.scroll, .source) {
+  --paper: var(--orchid-paper);
+  background: var(--paper);
+}
 .scroll > div { height: 100%; }
 .source {
   resize: none;

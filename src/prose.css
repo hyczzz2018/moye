@@ -117,11 +117,11 @@
   margin: 1em 0;
 }
 .tiptap pre code { color: var(--ink); }
-.tiptap pre .hljs-keyword, .tiptap pre .hljs-selector-tag, .tiptap pre .hljs-literal { color: #945789; }
+.tiptap pre .hljs-keyword, .tiptap pre .hljs-selector-tag, .tiptap pre .hljs-literal { color: #854a7a; }
 .tiptap pre .hljs-comment { color: var(--muted); font-style: italic; }
 .tiptap pre .hljs-string, .tiptap pre .hljs-attr { color: var(--accent); }
-.tiptap pre .hljs-function, .tiptap pre .hljs-title, .tiptap pre .hljs-built_in { color: #346fa3; }
-.tiptap pre .hljs-number, .tiptap pre .hljs-variable { color: #ae5f31; }
+.tiptap pre .hljs-function, .tiptap pre .hljs-title, .tiptap pre .hljs-built_in { color: #2b6294; }
+.tiptap pre .hljs-number, .tiptap pre .hljs-variable { color: #964d25; }
 .dark .tiptap pre .hljs-keyword, .dark .tiptap pre .hljs-selector-tag, .dark .tiptap pre .hljs-literal { color: #dc96da; }
 .dark .tiptap pre .hljs-function, .dark .tiptap pre .hljs-title, .dark .tiptap pre .hljs-built_in { color: #97c6f0; }
 .dark .tiptap pre .hljs-number, .dark .tiptap pre .hljs-variable { color: #fab186; }

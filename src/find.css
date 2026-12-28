@@ -63,7 +63,7 @@
 .find-bar input::placeholder, .find-field > svg { color: var(--muted); }
 .find-bar span {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

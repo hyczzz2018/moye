@@ -11,8 +11,10 @@ use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
-    window::{Fullscreen, Window, WindowBuilder},
+    window::{Fullscreen, ResizeDirection, Window, WindowBuilder},
 };
+#[cfg(not(target_os = "linux"))]
+use tao::window::Theme;
 use wry::{NewWindowResponse, WebContext, WebViewBuilder, http::Response};
 
 // Only one immutable page is served, without a localhost server or filesystem access.
@@ -29,6 +31,18 @@ struct Request {
 #[derive(Deserialize, Debug)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 enum Action {
+    Appearance {
+        theme: Appearance,
+    },
+    Titlebar {
+        visible: bool,
+    },
+    Drag,
+    Resize {
+        edge: String,
+    },
+    Minimize,
+    Maximize,
     Startup,
     NewWindow,
     Fullscreen,
@@ -38,6 +52,11 @@ enum Action {
     Close {
         path: String,
     },
+    SearchPeer {
+        path: String,
+    },
+    #[serde(skip)]
+    SearchReply(Result<String, String>),
     Siblings {
         path: String,
     },
@@ -60,6 +79,38 @@ enum Action {
     Quit,
 }
 
+#[derive(Deserialize, Debug)]
+#[serde(rename_all = "lowercase")]
+enum Appearance {
+    System,
+    Light,
+    Dark,
+}
+
+/// Keep the Mac traffic lights and window name in Mission Control while
+/// extending the web view under the transparent titlebar.
+#[cfg(target_os = "macos")]
+fn set_titlebar(window: &Window, visible: bool) {
+    use objc2_app_kit::{NSWindow, NSWindowTitleVisibility};
+    use tao::platform::macos::WindowExtMacOS;
+    // SAFETY: Tao owns this NSWindow for the lifetime of window. This IPC
+    // handler runs on the AppKit main thread and never retains the pointer.
+    let native = unsafe { &*window.ns_window().cast::<NSWindow>() };
+    native.setTitleVisibility(if visible {
+        NSWindowTitleVisibility::Visible
+    } else {
+        NSWindowTitleVisibility::Hidden
+    });
+    window.set_titlebar_transparent(!visible);
+    window.set_fullsize_content_view(!visible);
+}
+
+/// On Windows and Linux the web header provides controls in undecorated mode.
+#[cfg(not(target_os = "macos"))]
+fn set_titlebar(window: &Window, visible: bool) {
+    window.set_decorations(visible);
+}
+
 struct App {
     store: DocStore,
     startup: Option<String>,
@@ -77,6 +128,54 @@ fn path_string(path: PathBuf) -> Result<String, String> {
 impl App {
     fn handle(&mut self, action: Action, window: &Window) -> Result<Value, String> {
         match action {
+            Action::Appearance { theme } => {
+                // Without Tao's optional portal backend, set_theme(None) forces
+                // GTK light. Reset the property to release the app override.
+                #[cfg(target_os = "linux")]
+                if let Some(settings) = gtk::Settings::default() {
+                    use gtk::prelude::GtkSettingsExt;
+                    match theme {
+                        Appearance::System => {
+                            settings.reset_property("gtk-application-prefer-dark-theme")
+                        }
+                        Appearance::Light => settings.set_gtk_application_prefer_dark_theme(false),
+                        Appearance::Dark => settings.set_gtk_application_prefer_dark_theme(true),
+                    }
+                }
+                #[cfg(not(target_os = "linux"))]
+                window.set_theme(match theme {
+                    Appearance::System => None,
+                    Appearance::Light => Some(Theme::Light),
+                    Appearance::Dark => Some(Theme::Dark),
+                });
+            }
+            Action::Titlebar { visible } => {
+                if window.is_decorated() != visible || cfg!(target_os = "macos") {
+                    set_titlebar(window, visible);
+                }
+            }
+            Action::Minimize => window.set_minimized(true),
+            Action::Maximize => window.set_maximized(!window.is_maximized()),
+            Action::Drag => window.drag_window().map_err(|err| err.to_string())?,
+            Action::Resize { edge } => {
+                use ResizeDirection::*;
+                let direction = match edge.as_str() {
+                    "n" => North,
+                    "s" => South,
+                    "e" => East,
+                    "w" => West,
+                    "nw" => NorthWest,
+                    "ne" => NorthEast,
+                    "sw" => SouthWest,
+                    "se" => SouthEast,
+                    _ => return Err("无效的窗口边缘".into()),
+                };
+                if !window.is_maximized() && window.fullscreen().is_none() {
+                    window
+                        .drag_resize_window(direction)
+                        .map_err(|err| err.to_string())?;
+                }
+            }
             Action::Startup => {
                 if self.blank {
                     return Ok(json!({"path":"","text":""}));
@@ -120,6 +219,8 @@ impl App {
                 self.siblings.sort();
                 return Ok(json!(self.siblings));
             }
+            Action::SearchReply(result) => return result.map(Value::String),
+            Action::SearchPeer { .. } => return Err("仅可搜索当前文档同目录的文件".into()),
             Action::Recent => return Ok(json!(self.store.recent())),
             Action::Open => {
                 if let Some(path) = dialog::choose(window, None) {
@@ -228,6 +329,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let event_loop = EventLoopBuilder::<Request>::with_user_event().build();
     let proxy = event_loop.create_proxy();
+    // Read one peer at a time off the UI thread. Only native code can send a reply.
+    let replies = event_loop.create_proxy();
+    let (reader, queue) = std::sync::mpsc::channel::<(u64, String)>();
+    std::thread::spawn(move || {
+        for (id, path) in queue {
+            let action = Action::SearchReply(files::search_text(&path));
+            if replies.send_event(Request { id, action }).is_err() {
+                break;
+            }
+        }
+    });
     let builder = WindowBuilder::new()
         .with_title("墨页")
         .with_inner_size(LogicalSize::new(1200, 820))
@@ -308,12 +420,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     *flow = ControlFlow::Exit;
                     return;
                 }
+                if let Action::SearchPeer { path } = &action {
+                    if app.siblings.binary_search(path).is_ok()
+                        && reader.send((id, path.clone())).is_ok()
+                    {
+                        return;
+                    }
+                }
                 let response = if let Action::Zoom { value } = action {
                     web.zoom(value.clamp(0.7, 2.0))
                         .map(|_| Value::Null)
                         .map_err(|err| err.to_string())
                 } else {
-                    app.handle(action, &window)
+                    #[cfg(target_os = "macos")]
+                    let style_changed = matches!(action, Action::Titlebar { .. });
+                    let result = app.handle(action, &window);
+                    // Tao makes the parent view first responder after changing style.
+                    #[cfg(target_os = "macos")]
+                    if style_changed {
+                        let _ = web.focus();
+                    }
+                    result
                 };
                 if id > 0 {
                     let (error, data) = match response {

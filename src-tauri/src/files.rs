@@ -29,6 +29,17 @@ pub fn is_document(path: &str) -> bool {
         })
 }
 
+/// Read an already authorized peer without opening a tab, recording history,
+/// or acquiring permission to save it. Use the same BOM and newline rules as Open.
+pub fn search_text(path: &str) -> Result<String, String> {
+    let file = Path::new(path);
+    if !is_document(path) || !file.symlink_metadata().is_ok_and(|meta| meta.is_file()) {
+        return Err("文件不可用".into());
+    }
+    let bytes = fs::read(file).map_err(|err| err.to_string())?;
+    Format::decode(&bytes).map(|(_, text)| text)
+}
+
 fn document_path(path: &str) -> Result<String, String> {
     if !is_document(path) {
         return Err("请使用 .md、.markdown、.mdown、.mkd 或 .txt 扩展名".into());
@@ -311,6 +322,20 @@ impl DocStore {
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    /// Search and open must agree on text offsets, including BOM and CRLF files.
+    #[test]
+    fn search_normalizes_peers_and_rejects_binary_data() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("文档.md");
+        let name = path.to_str().unwrap();
+        fs::write(&path, "\u{feff}一\r\n二").unwrap();
+        assert_eq!(search_text(name).unwrap(), "一\n二");
+        fs::write(&path, "one\0two").unwrap();
+        assert!(search_text(name).is_err());
+        fs::remove_file(&path).unwrap();
+        assert!(search_text(name).is_err());
+    }
 
     #[test]
     fn decodes_utf8_without_losing_format() {
