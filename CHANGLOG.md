@@ -10,7 +10,7 @@
 
 ### 构建
 
-- 同步 Windows、macOS 和 Linux 安装包版本至 0.4.1。升级后可直接使用原有文档和偏好设置。
+- 同步 Windows、macOS 和 Linux 安装包版本至 0.4.1。升级后可直接使用原有文档和偏好设置。[PR #12](https://github.com/hyczzz2018/moye/pull/12)
 
 ## 0.4.0（2026-12-28）
 
