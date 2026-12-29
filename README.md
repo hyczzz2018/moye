@@ -1,4 +1,4 @@
-# 墨页 Moye 0.4.3
+# 墨页 Moye 0.5.0
 
 一个面向本地 Markdown 文档的轻量桌面编辑器。Rust 负责文件、窗口、原生对话框与打包，Wry 使用系统 WebView。编辑区域由 TypeScript、React 和 Tiptap 实现。
 
