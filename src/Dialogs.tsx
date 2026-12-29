@@ -4,6 +4,7 @@ import { basename, desktop, mac } from './files'
 import { groups, hint } from './shortcuts'
 import { Modal, Tool } from './ui'
 import type { Editor } from '@tiptap/core'
+import { UpdateSettings, type Updates } from './Updates'
 import { skins, type Preferences, type Request } from './Sidebar'
 
 export function ShortcutHelp({ close }: { close: () => void }) {
@@ -56,7 +57,8 @@ export function QuickOpen({ paths, request, close }: {
   </Modal>
 }
 
-export function PreferencesDialog({ prefs, update, close }: {
+export function PreferencesDialog({ prefs, update, close, updates }: {
+  updates: Updates
   prefs: Preferences; update: (change: Partial<Preferences>) => void; close: () => void
 }) {
   return <Modal title="偏好设置" close={close} className="prefs-dialog">
@@ -93,6 +95,7 @@ export function PreferencesDialog({ prefs, update, close }: {
       {prefs.size} px
       <Tool icon={Plus} title="增大字号" disabled={prefs.size >= 24} action={() => update({ size: prefs.size + 1 })} />
     </div></div>
+    {desktop && <UpdateSettings updates={updates} close={close} />}
     <div className="actions"><button className="primary" onClick={close}><Check />完成</button></div>
   </Modal>
 }

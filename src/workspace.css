@@ -164,3 +164,19 @@ button.preference-toggle[aria-checked=true]:hover { background: var(--strong); }
 .global-search .quick-results span { flex: 1; min-width: 0; }
 .global-search .quick-results span small { margin-top: 3px; font-size: 13px; }
 .global-search mark { color: var(--strong); background: var(--tint); font-weight: 650; }
+
+.prefs-dialog .check-update { color: var(--strong); background: var(--tint); }
+.update-notice {
+  position: fixed; bottom: 48px; right: 18px; z-index: 45;
+  display: flex; align-items: center; padding: 5px;
+  background: var(--paper); border: 1px solid var(--line);
+  box-shadow: var(--shadow); border-radius: 12px;
+}
+.update-notice button:first-child { color: var(--strong); }
+.update-dialog { width: min(510px, 92vw); }
+.update-dialog .actions { flex-wrap: wrap; }
+.release-notes {
+  max-height: 42vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  padding: 14px; line-height: 1.75; background: var(--paper);
+  border: 1px solid var(--line); border-radius: 10px; color: var(--body);
+}

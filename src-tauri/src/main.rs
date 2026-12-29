@@ -3,6 +3,7 @@
 mod dialog;
 mod files;
 mod links;
+mod updates;
 
 use files::{DocStore, is_document};
 use serde::Deserialize;
@@ -32,6 +33,9 @@ struct Request {
 #[derive(Deserialize, Debug)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 enum Action {
+    CheckUpdates,
+    #[serde(skip)]
+    UpdateReply(Result<Option<updates::Update>, String>),
     Appearance {
         theme: Appearance,
     },
@@ -232,6 +236,8 @@ impl App {
             }
             Action::SearchReply(result) => return result.map(Value::String),
             Action::SearchPeer { .. } => return Err("仅可搜索当前文档同目录的文件".into()),
+            Action::UpdateReply(result) => return result.map(|update| json!(update)),
+            Action::CheckUpdates => return Err("正在检查更新，请稍后再试".into()),
             Action::Recent => return Ok(json!(self.store.recent())),
             Action::Open => {
                 if let Some(path) = dialog::choose(window, None) {
@@ -340,6 +346,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let event_loop = EventLoopBuilder::<Request>::with_user_event().build();
     let proxy = event_loop.create_proxy();
+    let update_proxy = event_loop.create_proxy();
+    let mut checking = false;
     // Read one peer at a time off the UI thread. Only native code can send a reply.
     let replies = event_loop.create_proxy();
     let (reader, queue) = std::sync::mpsc::channel::<(u64, String)>();
@@ -430,6 +438,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if matches!(action, Action::Quit) {
                     *flow = ControlFlow::Exit;
                     return;
+                }
+                if matches!(action, Action::CheckUpdates) && !checking {
+                    checking = true;
+                    let replies = update_proxy.clone();
+                    std::thread::spawn(move || {
+                        let action = Action::UpdateReply(updates::check());
+                        let _ = replies.send_event(Request { id, action });
+                    });
+                    return;
+                }
+                if matches!(action, Action::UpdateReply(_)) {
+                    checking = false;
                 }
                 if let Action::SearchPeer { path } = &action {
                     if app.siblings.binary_search(path).is_ok()

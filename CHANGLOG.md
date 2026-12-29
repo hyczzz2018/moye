@@ -4,6 +4,10 @@
 
 ## 未发布
 
+### 新增
+
+- 桌面版支持在「更多操作」和偏好设置中检查 GitHub 正式版。默认启动时异步检查，间隔至少 24 小时，可在偏好设置关闭。发现新版可查看说明、稍后提醒、跳过该版本或用浏览器下载对应平台安装包。需手动安装，不会自动重启，无需迁移文档。
+
 ## 0.4.2（2026-12-29）
 
 [下载安装包与 SHA-256 校验文件](https://github.com/hyczzz2018/moye/releases/tag/v0.4.2) · [Windows 和 Linux 构建](https://github.com/hyczzz2018/moye/actions/runs/52278883512) · [macOS 通用版构建](https://github.com/hyczzz2018/moye/actions/runs/52414645282)
