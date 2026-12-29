@@ -127,6 +127,18 @@ function Workspace({ updates, session, manager, prefs, update, dark }: Settings 
   const files = useFiles(session, manager, read, place, notify)
   const paths = useMemo(() => [...new Set([...files.recents, ...siblings])], [files.recents, siblings])
   const closing = manager.closing === session.id
+
+  // Only the visible tab handles the native menu. Preserve open forms and
+  // never put an update prompt over the unsaved-document confirmation.
+  useEffect(() => {
+    if (!mac || !desktop || !active || closing) return
+    const check = () => {
+      setMore(false)
+      void updates.check()
+    }
+    window.addEventListener('moye:check-updates', check)
+    return () => window.removeEventListener('moye:check-updates', check)
+  }, [active, closing, updates])
   const beforeClick = useRef<ReadingPlace | undefined>(undefined)
   const pendingMove = useRef<ReadingPlace | undefined>(undefined)
   function caretY(pos: number) {
@@ -542,7 +554,6 @@ function Workspace({ updates, session, manager, prefs, update, dark }: Settings 
         <button className="primary" data-initial-focus disabled={files.busy} onClick={() => void files.save(false, true)}>保存</button>
       </div>
     </Modal> : active && <>
-      {!dialog && desktop && <UpdateDialog updates={updates} />}
       {dialog === 'preferences' && <PreferencesDialog updates={updates} prefs={prefs} update={update} close={closeDialog} />}
       {dialog === 'help' && <ShortcutHelp close={closeDialog} />}
       {dialog === 'globalSearch' && <GlobalSearch manager={manager} path={files.path} close={closeDialog}
@@ -553,6 +564,7 @@ function Workspace({ updates, session, manager, prefs, update, dark }: Settings 
       {dialog === 'quick' && <QuickOpen paths={paths} request={files.request} close={closeDialog} />}
       {dialog === 'image' && <ImageDialog editor={editor} close={closeDialog} />}
       {dialog === 'link' && <LinkDialog editor={editor} close={closeDialog} />}
+      {desktop && (!dialog || updates.result) && <UpdateDialog updates={updates} />}
     </>}
   </div>
 }

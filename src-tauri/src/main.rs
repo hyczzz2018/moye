@@ -33,6 +33,9 @@ struct Request {
 #[derive(Deserialize, Debug)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 enum Action {
+    #[cfg(target_os = "macos")]
+    #[serde(skip)]
+    MenuCheckUpdates,
     CheckUpdates,
     #[serde(skip)]
     UpdateReply(Result<Option<updates::Update>, String>),
@@ -287,6 +290,8 @@ impl App {
             }
             Action::Title { title } => window.set_title(&title.replace('\0', "")),
             Action::Dirty { dirty } => self.dirty = dirty,
+            #[cfg(target_os = "macos")]
+            Action::MenuCheckUpdates => unreachable!(),
             Action::Quit | Action::Zoom { .. } => unreachable!(),
         }
         Ok(Value::Null)
@@ -294,12 +299,26 @@ impl App {
 }
 
 #[cfg(target_os = "macos")]
-fn native_menu() -> muda::Menu {
-    use muda::{Menu, PredefinedMenuItem as Item, Submenu};
+/// Route native update requests through the active editor's manual check so
+/// the menu shares pending requests, error messages and download prompts.
+fn native_menu(proxy: tao::event_loop::EventLoopProxy<Request>) -> muda::Menu {
+    use muda::{Menu, MenuEvent, MenuItem, PredefinedMenuItem as Item, Submenu};
+    let check = MenuItem::new("检查更新…", true, None);
+    let check_id = check.id().clone();
+    MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+        if event.id == check_id {
+            let _ = proxy.send_event(Request {
+                id: 0,
+                action: Action::MenuCheckUpdates,
+            });
+        }
+    }));
     let app = Submenu::with_items(
         "Moye",
         true,
         &[
+            &check,
+            &Item::separator(),
             &Item::hide_others(Some("隐藏其他应用")),
             &Item::separator(),
             &Item::close_window(Some("关闭窗口")),
@@ -370,7 +389,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let window = builder.build(&event_loop)?;
     #[cfg(target_os = "macos")]
-    let menu = native_menu();
+    let menu = native_menu(event_loop.create_proxy());
     let mut context = WebContext::new(Some(profile));
     let builder = WebViewBuilder::new_with_web_context(&mut context)
         .with_custom_protocol("moye".into(), |_, request| {
@@ -433,6 +452,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 } else {
                     *flow = ControlFlow::Exit;
                 }
+            }
+            #[cfg(target_os = "macos")]
+            Event::UserEvent(Request { action: Action::MenuCheckUpdates, .. }) => {
+                let _ = web.evaluate_script("window.dispatchEvent(new Event('moye:check-updates'))");
             }
             Event::UserEvent(Request { id, action }) => {
                 if matches!(action, Action::Quit) {
