@@ -14,7 +14,7 @@ export type Host = {
   IsMaximized(): Promise<boolean>
   Appearance(theme: Theme): Promise<void>
   Titlebar(visible: boolean): Promise<void>
-  WindowAction(action: 'drag' | 'maximize' | 'minimize'): Promise<void>
+  WindowAction(action: 'drag' | 'maximize' | 'minimize' | 'hide'): Promise<void>
   Resize(edge: string): Promise<void>
   StartupFile(): Promise<Note | null>
   Open(): Promise<Note | null>

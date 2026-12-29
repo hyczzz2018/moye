@@ -9,14 +9,14 @@ use files::{DocStore, is_document};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{borrow::Cow, path::PathBuf};
+#[cfg(not(target_os = "linux"))]
+use tao::window::Theme;
 use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
     window::{Fullscreen, ResizeDirection, Window, WindowBuilder},
 };
-#[cfg(not(target_os = "linux"))]
-use tao::window::Theme;
 use wry::{NewWindowResponse, WebContext, WebViewBuilder, http::Response};
 
 // Only one immutable page is served, without a localhost server or filesystem access.
@@ -36,6 +36,14 @@ enum Action {
     #[cfg(target_os = "macos")]
     #[serde(skip)]
     MenuCheckUpdates,
+    #[cfg(target_os = "macos")]
+    #[serde(skip)]
+    MenuCloseWindow,
+    #[cfg(target_os = "macos")]
+    #[serde(skip)]
+    RequestQuit,
+    #[cfg(target_os = "macos")]
+    Hide,
     CheckUpdates,
     #[serde(skip)]
     UpdateReply(Result<Option<updates::Update>, String>),
@@ -289,29 +297,86 @@ impl App {
                 return Ok(json!(saved));
             }
             Action::Title { title } => window.set_title(&title.replace('\0', "")),
-            Action::Dirty { dirty } => self.dirty = dirty,
+            Action::Dirty { dirty } => {
+                self.dirty = dirty;
+                #[cfg(target_os = "macos")]
+                {
+                    use tao::platform::macos::WindowExtMacOS;
+                    window.set_is_document_edited(dirty);
+                }
+            }
             #[cfg(target_os = "macos")]
-            Action::MenuCheckUpdates => unreachable!(),
+            Action::MenuCheckUpdates | Action::MenuCloseWindow | Action::RequestQuit => {
+                unreachable!()
+            }
+            #[cfg(target_os = "macos")]
+            Action::Hide => window.set_visible(false),
             Action::Quit | Action::Zoom { .. } => unreachable!(),
         }
         Ok(Value::Null)
     }
 }
 
+/// Dock and ⌘Q both call terminate:. Tao does not expose this request, so
+/// defer to the editor's save prompts only when a document has edits.
 #[cfg(target_os = "macos")]
-/// Route native update requests through the active editor's manual check so
-/// the menu shares pending requests, error messages and download prompts.
+fn install_quit_handler(proxy: tao::event_loop::EventLoopProxy<Request>) {
+    use objc2::{
+        MainThreadMarker, ffi,
+        runtime::{AnyObject, Sel},
+        sel,
+    };
+    use objc2_app_kit::{NSApplication, NSApplicationTerminateReply as Reply};
+    use std::sync::OnceLock;
+
+    static PROXY: OnceLock<tao::event_loop::EventLoopProxy<Request>> = OnceLock::new();
+    extern "C-unwind" fn should_terminate(_: &AnyObject, _: Sel, app: &NSApplication) -> Reply {
+        if !app.windows().iter().any(|window| window.isDocumentEdited()) {
+            return Reply::TerminateNow;
+        }
+        let _ = PROXY.get().unwrap().send_event(Request {
+            id: 0,
+            action: Action::RequestQuit,
+        });
+        Reply::TerminateCancel
+    }
+
+    let app = NSApplication::sharedApplication(MainThreadMarker::new().unwrap());
+    let delegate = app.delegate().unwrap();
+    assert!(PROXY.set(proxy).is_ok());
+    let object: &AnyObject = (*delegate).as_ref();
+    // SAFETY: Add only the missing optional delegate method, never replace
+    // Tao's methods. Q@:@ is NSUInteger (64-bit macOS), self, selector, app.
+    let added = unsafe {
+        ffi::class_addMethod(
+            std::ptr::from_ref(object.class()).cast_mut(),
+            sel!(applicationShouldTerminate:),
+            std::mem::transmute(should_terminate as *const ()),
+            c"Q@:@".as_ptr(),
+        )
+    };
+    assert!(added.as_bool());
+    app.setDelegate(Some(&delegate));
+}
+
+#[cfg(target_os = "macos")]
+/// Leave ⌘W to the editor's close-document shortcut. The predefined
+/// close-window item intercepts it before the WebView can handle the key.
 fn native_menu(proxy: tao::event_loop::EventLoopProxy<Request>) -> muda::Menu {
     use muda::{Menu, MenuEvent, MenuItem, PredefinedMenuItem as Item, Submenu};
     let check = MenuItem::new("检查更新…", true, None);
     let check_id = check.id().clone();
+    let close = MenuItem::new("关闭窗口", true, None);
+    let close_id = close.id().clone();
     MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
-        if event.id == check_id {
-            let _ = proxy.send_event(Request {
-                id: 0,
-                action: Action::MenuCheckUpdates,
-            });
-        }
+        let action = if event.id == check_id {
+            Action::MenuCheckUpdates
+        } else if event.id == close_id {
+            Action::MenuCloseWindow
+        } else {
+            return;
+        };
+        let _ = proxy.send_event(Request { id: 0, action });
     }));
     let app = Submenu::with_items(
         "Moye",
@@ -321,7 +386,8 @@ fn native_menu(proxy: tao::event_loop::EventLoopProxy<Request>) -> muda::Menu {
             &Item::separator(),
             &Item::hide_others(Some("隐藏其他应用")),
             &Item::separator(),
-            &Item::close_window(Some("关闭窗口")),
+            &close,
+            &Item::quit(Some("退出 Moye")),
         ],
     )
     .unwrap();
@@ -389,6 +455,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let window = builder.build(&event_loop)?;
     #[cfg(target_os = "macos")]
+    install_quit_handler(event_loop.create_proxy());
+    #[cfg(target_os = "macos")]
     let menu = native_menu(event_loop.create_proxy());
     let mut context = WebContext::new(Some(profile));
     let builder = WebViewBuilder::new_with_web_context(&mut context)
@@ -450,12 +518,53 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if app.dirty {
                     let _ = web.evaluate_script("window.dispatchEvent(new Event('moye:close'))");
                 } else {
+                    #[cfg(target_os = "macos")]
+                    window.set_visible(false);
+                    #[cfg(not(target_os = "macos"))]
+                    {
+                        *flow = ControlFlow::Exit;
+                    }
+                }
+            }
+            #[cfg(target_os = "macos")]
+            Event::Reopen {
+                has_visible_windows: false,
+                ..
+            } => {
+                window.set_minimized(false);
+                window.set_visible(true);
+                let _ = web.focus();
+            }
+            #[cfg(target_os = "macos")]
+            Event::UserEvent(Request {
+                action: Action::MenuCloseWindow,
+                ..
+            }) => {
+                if window.is_visible() {
+                    let _ = web.evaluate_script("window.dispatchEvent(new Event('moye:close'))");
+                }
+            }
+            #[cfg(target_os = "macos")]
+            Event::UserEvent(Request {
+                action: Action::RequestQuit,
+                ..
+            }) => {
+                if app.dirty {
+                    window.set_minimized(false);
+                    window.set_visible(true);
+                    let _ = web.evaluate_script("window.dispatchEvent(new Event('moye:quit'))");
+                } else {
                     *flow = ControlFlow::Exit;
                 }
             }
             #[cfg(target_os = "macos")]
-            Event::UserEvent(Request { action: Action::MenuCheckUpdates, .. }) => {
-                let _ = web.evaluate_script("window.dispatchEvent(new Event('moye:check-updates'))");
+            Event::UserEvent(Request {
+                action: Action::MenuCheckUpdates,
+                ..
+            }) => {
+                window.set_visible(true);
+                let _ =
+                    web.evaluate_script("window.dispatchEvent(new Event('moye:check-updates'))");
             }
             Event::UserEvent(Request { id, action }) => {
                 if matches!(action, Action::Quit) {
