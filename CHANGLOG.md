@@ -14,7 +14,7 @@
 
 ### 构建
 
-- 同步 Windows、macOS 和 Linux 的应用版本及安装包版本至 0.4.3，升级后可继续使用现有文档和偏好设置。
+- 同步 Windows、macOS 和 Linux 的应用版本及安装包版本至 0.4.3，升级后可继续使用现有文档和偏好设置。[PR #16](https://github.com/hyczzz2018/moye/pull/16)
 
 ## 0.4.2（2026-12-29）
 
