@@ -10,7 +10,7 @@
 
 ### 修复
 
-- macOS 关闭窗口或最后一个标签页后，墨页会保留在 Dock 中，点击图标即可重新打开窗口。按 `⌘Q` 或从 Dock 菜单退出，关闭和退出时均保留未保存提示。无需调整设置。[Issue #9](https://github.com/hyczzz2018/moye/issues/9) · [PR #15](https://github.com/hyczzz2018/moye/pull/15)
+- 修复 macOS 关闭窗口后直接退出的问题。点击 Dock 图标可恢复窗口和已保存的标签页。`⌘W` 关闭当前文档，关闭最后一页后重新打开会显示空白文档。`⌘Q`、应用菜单和 Dock 菜单可退出，未保存的文档会逐个提示，可取消。Windows 和 Linux 的关闭行为不变，无需调整设置。[Issue #9](https://github.com/hyczzz2018/moye/issues/9) · [PR #15](https://github.com/hyczzz2018/moye/pull/15)
 
 ## 0.4.2（2026-12-29）
 

@@ -66,7 +66,7 @@ export function useTabs() {
     if (desktop) window.ipc!.postMessage(JSON.stringify({ id: 0, cmd: 'title', title }))
   }, [current])
   useEffect(() => {
-    const close = () => { if (!busy) setPending(mac ? 'hide' : 'quit') }
+    const close = () => { if (!busy) setPending(action => action ?? (mac ? 'hide' : 'quit')) }
     const quit = () => { if (!busy) setPending('quit') }
     window.addEventListener('moye:close', close)
     window.addEventListener('moye:quit', quit)
@@ -125,13 +125,19 @@ export function useTabs() {
     if (tabs.find(s => s.id === id)?.dirty) { activate(id); setClosing(id) }
     else remove(id)
   }
+  function afterSave(id: number, path: string) {
+    // A hidden window keeps its saved tabs. Only discard or explicit tab
+    // closure should remove them before the window is reopened from the Dock.
+    if (pending === 'hide') setClosing(undefined)
+    else remove(id, path)
+  }
   function step(direction: number, origin: ReadingPlace) {
     const index = tabs.findIndex(t => t.id === active)
     visit(tabs[(index + direction + tabs.length) % tabs.length].id, origin)
   }
   return {
     history, remember, travel, navigation, navigate, readers, searchTarget, setSearchTarget,
-    tabs, active, visit, recents, closing, busy, lock, patch, add, step, close, remove, refresh,
+    tabs, active, visit, recents, closing, busy, lock, patch, add, step, close, remove, afterSave, refresh,
     fullscreen, setFullscreen, zoom, setZoom,
     cancel: () => { setClosing(undefined); setPending(undefined) },
     quit: () => setPending('quit'),
@@ -176,7 +182,7 @@ export function useFiles(session: Tab, manager: Tabs, read: () => string, place:
       mark(read() !== text)
       manager.refresh()
       if (thenClose && !changed.current) {
-        manager.remove(id, doc.path)
+        manager.afterSave(id, doc.path)
       } else notify(desktop || doc.local?.handle ? '已保存到本地' : '已请求下载副本，请检查浏览器下载列表')
     })
   }
