@@ -1299,6 +1299,7 @@ dependencies = [
  "dunce",
  "gtk",
  "muda",
+ "objc2",
  "objc2-app-kit",
  "rfd",
  "semver",

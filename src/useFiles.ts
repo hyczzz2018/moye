@@ -1,7 +1,7 @@
 import { CursorHistory, type Direction } from './history'
 import type { Navigation, ReadingPlace, Destination } from './links'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { basename, browserOpen, desktop, browserSave, type Note } from './files'
+import { basename, browserOpen, desktop, mac, browserSave, type Note } from './files'
 import type { Node } from '@tiptap/pm/model'
 import type { Request } from './Sidebar'
 import help from './welcome.md?raw'
@@ -16,7 +16,7 @@ export function useTabs() {
   const [active, activate] = useState(1)
   const [recents, setRecents] = useState<string[]>([])
   const [closing, setClosing] = useState<number>()
-  const [quitting, setQuitting] = useState(false)
+  const [pending, setPending] = useState<'hide' | 'quit'>()
   const [busy, lock] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const [zoom, setZoom] = useState(100)
@@ -66,17 +66,27 @@ export function useTabs() {
     if (desktop) window.ipc!.postMessage(JSON.stringify({ id: 0, cmd: 'title', title }))
   }, [current])
   useEffect(() => {
-    const close = () => { if (!busy) setQuitting(true) }
+    const close = () => { if (!busy) setPending(mac ? 'hide' : 'quit') }
+    const quit = () => { if (!busy) setPending('quit') }
     window.addEventListener('moye:close', close)
-    return () => window.removeEventListener('moye:close', close)
+    window.addEventListener('moye:quit', quit)
+    return () => {
+      window.removeEventListener('moye:close', close)
+      window.removeEventListener('moye:quit', quit)
+    }
   }, [busy])
   useEffect(() => {
-    if (!quitting || busy || closing) return
+    if (!pending || busy || closing) return
     const next = current?.dirty ? current : tabs.find(s => s.dirty)
-    if (!next) { void desktop?.Quit(); return }
+    if (!next) {
+      setPending(undefined)
+      if (pending === 'hide') void desktop?.WindowAction('hide')
+      else void desktop?.Quit()
+      return
+    }
     activate(next.id)
     setClosing(next.id)
-  }, [quitting, closing, busy, current, tabs])
+  }, [pending, closing, busy, current, tabs])
 
   const patch = useCallback((id: number, changes: Partial<Tab>) => {
     setTabs(list => list.map(s => s.id === id ? { ...s, ...changes } : s))
@@ -103,7 +113,10 @@ export function useTabs() {
     }
     const left = tabs.filter(s => s.id !== id)
     setClosing(undefined)
-    if (!left.length && desktop) { void desktop.Quit(); return }
+    if (!left.length && desktop && !pending) {
+      if (!mac) { void desktop.Quit(); return }
+      void desktop.WindowAction('hide')
+    }
     if (!left.length) left.push(tab(++serial.current, { path: '', text: '' }))
     setTabs(left)
     if (active === id) activate(left[Math.min(index, left.length - 1)].id)
@@ -120,8 +133,8 @@ export function useTabs() {
     history, remember, travel, navigation, navigate, readers, searchTarget, setSearchTarget,
     tabs, active, visit, recents, closing, busy, lock, patch, add, step, close, remove, refresh,
     fullscreen, setFullscreen, zoom, setZoom,
-    cancel: () => { setClosing(undefined); setQuitting(false) },
-    quit: () => setQuitting(true),
+    cancel: () => { setClosing(undefined); setPending(undefined) },
+    quit: () => setPending('quit'),
     lastClosed: () => closed.current.find(p => !tabs.some(t => t.path === p))
       ?? recents.find(p => !tabs.some(t => t.path === p)),
   }
