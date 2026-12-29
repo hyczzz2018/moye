@@ -4,7 +4,9 @@
 
 ## 未发布
 
-[PR #17](https://github.com/hyczzz2018/moye/pull/17)
+## 0.5.0（2026-12-29）
+
+[下载安装包与 SHA-256 校验文件](https://github.com/hyczzz2018/moye/releases/tag/v0.5.0) · [Windows 构建](https://github.com/hyczzz2018/moye/actions/runs/52527531239/job/162512303975) · [Linux 构建](https://github.com/hyczzz2018/moye/actions/runs/52527531239/job/162512303747) · [PR #17](https://github.com/hyczzz2018/moye/pull/17)
 
 ### 改进
 
@@ -19,6 +21,7 @@
 ### 构建
 
 - 同步 Windows、macOS 和 Linux 应用及安装包版本至 0.5.0。无需迁移文档或重置偏好设置。
+- GitHub 的 macOS 托管机器容量不足，本次 DMG 和 PKG 使用仓库脚本从同一提交在 Linux 上交叉构建。已校验 Intel 和 Apple 芯片架构、应用临时签名和镜像完整性，尚未在 macOS 真机上运行验证。
 
 ## 0.4.3（2026-12-29）
 
