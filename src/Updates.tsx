@@ -24,34 +24,32 @@ export function useUpdates() {
   const [automatic, setAutomatic] = useState(() => read('automatic') !== 'false')
   const [result, setResult] = useState<Result>()
   const [notice, setNotice] = useState<ReleaseUpdate>()
-  const pending = useRef(false)
-  const manual = useRef(false)
+  const pending = useRef<'background' | 'manual' | 'dismissed' | null>(null)
   const enabled = useRef(automatic)
-  const dismissed = useRef(false)
 
   // The timestamp limits background traffic only. Failures never interrupt writing.
   async function check(background = false) {
     if (!desktop) return
     if (!background) {
-      manual.current = true
       setNotice(undefined)
       setResult('checking')
     }
-    if (pending.current) return
-    dismissed.current = false
+    // Reopening the dialog also reattaches it to a previously dismissed request.
+    if (pending.current) {
+      if (!background) pending.current = 'manual'
+      return
+    }
+    pending.current = background ? 'background' : 'manual'
     save('last', String(Date.now()))
     try {
-      pending.current = true
       const update = await desktop.CheckUpdates()
-      if (dismissed.current) return
-      if (manual.current) setResult(update ?? 'current')
-      else if (background && enabled.current && read('automatic') !== 'false' &&
+      if (pending.current === 'manual') setResult(update ?? 'current')
+      else if (pending.current === 'background' && enabled.current && read('automatic') !== 'false' &&
         update && read('skip') !== update.version) setNotice(update)
     } catch (error) {
-      if (manual.current) setResult({ error: error instanceof Error ? error.message : '检查失败，请重试' })
+      if (pending.current === 'manual') setResult({ error: error instanceof Error ? error.message : '检查失败，请重试' })
     } finally {
-      pending.current = false
-      manual.current = false
+      pending.current = null
     }
   }
 
@@ -67,8 +65,7 @@ export function useUpdates() {
 
   // Closing a pending dialog must not reopen it when the network responds.
   function close() {
-    dismissed.current = true
-    manual.current = false
+    if (pending.current) pending.current = 'dismissed'
     setResult(undefined)
   }
 
@@ -102,7 +99,6 @@ export function UpdateSettings({ updates, close }: { updates: Updates; close: ()
 // URL constructed by the desktop updater, never a link embedded in the notes.
 export function UpdateDialog({ updates }: { updates: Updates }) {
   const { result, notice, close } = updates
-  const [failed, setFailed] = useState(false)
   if (!result) return notice && <div className="update-notice" role="status">
     <button onClick={() => { updates.setResult(notice); updates.setNotice(undefined) }}>
       <ArrowUpCircle />发现新版本 {notice.version} · 查看更新
@@ -119,14 +115,7 @@ export function UpdateDialog({ updates }: { updates: Updates }) {
     {release ? <>
       <div className="release-notes" tabIndex={0}>{notes || '此版本未提供更新说明。'}</div>
       <p>{release.package ? '将通过浏览器下载 ' + release.package + '，请手动安装。' : '未找到匹配的安装包，请前往 GitHub 发布页查看。'}</p>
-      {failed && <p role="alert">无法打开浏览器，请检查默认浏览器设置。</p>}
-      <div className="actions">
-        <button onClick={() => { save('skip', release.version); close() }}>跳过此版本</button>
-        <button data-initial-focus onClick={close}>稍后提醒</button>
-        <button className="primary" onClick={() => {
-          void desktop?.FollowLink('', release.url, true).then(close).catch(() => setFailed(true))
-        }}>{release.package ? '立即下载' : '查看发布页'}</button>
-      </div>
+      <ReleaseActions release={release} close={close} />
     </> : <>
       <p role="status">{error || (result === 'checking' ? '正在连接 GitHub…' : '当前已是最新版本。')}</p>
       <div className="actions">
@@ -135,4 +124,19 @@ export function UpdateDialog({ updates }: { updates: Updates }) {
       </div>
     </>}
   </Modal>
+}
+
+// Keep browser errors local to this prompt, including when retrying the same version.
+function ReleaseActions({ release, close }: { release: ReleaseUpdate; close: () => void }) {
+  const [failed, setFailed] = useState(false)
+  return <>
+    {failed && <p role="alert">无法打开浏览器，请检查默认浏览器设置。</p>}
+    <div className="actions">
+      <button onClick={() => { save('skip', release.version); close() }}>跳过此版本</button>
+      <button data-initial-focus onClick={close}>稍后提醒</button>
+      <button className="primary" onClick={() => {
+        void desktop?.FollowLink('', release.url, true).then(close).catch(() => setFailed(true))
+      }}>{release.package ? '立即下载' : '查看发布页'}</button>
+    </div>
+  </>
 }
