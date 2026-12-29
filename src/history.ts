@@ -1,4 +1,5 @@
 import type { ReadingPlace } from './links'
+import type { Node } from '@tiptap/pm/model'
 
 export type Direction = 'back' | 'forward'
 
@@ -12,12 +13,29 @@ function same(a: ReadingPlace | undefined, b: ReadingPlace) {
 export class CursorHistory {
   private back: ReadingPlace[] = []
   private forward: ReadingPlace[] = []
+  private listeners = new Set<() => void>()
+
+  // Only the active navigation controls need to recheck availability. Caret
+  // remapping on each keystroke doesn't change which directions are available.
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
+  }
+
+  peek(direction: Direction, open: (id: number) => boolean): Readonly<ReadingPlace> | undefined {
+    const stack = this[direction]
+    for (let i = stack.length - 1; i >= 0; i--) {
+      if (open(stack[i].id)) return stack[i]
+    }
+  }
 
   remember(place: ReadingPlace) {
     this.forward.length = 0
-    if (same(this.back.at(-1), place)) return
-    this.back.push({ ...place })
-    if (this.back.length > 100) this.back.shift()
+    if (!same(this.back.at(-1), place)) {
+      this.back.push({ ...place })
+      if (this.back.length > 100) this.back.shift()
+    }
+    this.listeners.forEach(listener => listener())
   }
 
   travel(direction: Direction, current: ReadingPlace, open: (id: number) => boolean) {
@@ -27,6 +45,7 @@ export class CursorHistory {
       const target = from.pop()!
       if (!open(target.id)) continue
       if (!same(to.at(-1), current)) to.push({ ...current })
+      this.listeners.forEach(listener => listener())
       return target
     }
   }
@@ -37,6 +56,19 @@ export class CursorHistory {
         if (item.id === id && item.source === source) item.pos = transform(item.pos)
       }
     }
+  }
+}
+
+// Re-parsing Markdown replaces the whole document. Map cursors relative to
+// the unchanged prefix and suffix rather than sending them all to the end.
+export function documentChange(before: Node, after: Node) {
+  const start = before.content.findDiffStart(after.content)
+  const end = before.content.findDiffEnd(after.content)
+  if (start === null || !end) return (pos: number) => pos
+  const delta = end.b - end.a
+  return (pos: number) => {
+    if (pos < start) return pos
+    return pos >= end.a ? pos + delta : Math.min(pos, end.b)
   }
 }
 

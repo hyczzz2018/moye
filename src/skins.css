@@ -54,7 +54,6 @@
   background: color-mix(in srgb, var(--action) 90%, black);
 }
 .app:not([data-skin=orchid]) ::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); }
-.app:not([data-skin=orchid]) .tiptap blockquote { border-left-color: var(--accent); }
 
 .skin-options { display: flex; gap: 5px; }
 .skin-options button {

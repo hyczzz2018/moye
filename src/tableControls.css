@@ -1,0 +1,77 @@
+/* A sibling of the scroller: decorations never enter ProseMirror's DOM,
+   move text, change selection or extend the document's scrollable area. */
+.table-controls, .table-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.table-controls { z-index: 4; color: var(--body); }
+.find-bar:focus-within ~ .table-controls { visibility: hidden; }
+.table-controls .table-strip, .table-controls .table-add {
+  position: absolute;
+  pointer-events: auto;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 6px #10263810;
+}
+.table-strip {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  font-size: 13px;
+  z-index: 1;
+}
+.table-strip .sep { margin: 0 3px; }
+.table-strip svg.lucide { width: 16px; height: 16px; }
+.table-strip > button, .table-strip button.icon-btn {
+  height: 28px;
+  min-width: 29px;
+  border-radius: 7px;
+}
+.table-strip > button:not(.icon-btn) { padding: 0 7px; gap: 5px; }
+.table-strip .anchor { display: flex; }
+.table-strip .popover { top: calc(100% + var(--menu-gap)); max-height: var(--menu-room); overflow: auto; }
+.table-strip[data-up=true] .popover { top: auto; bottom: calc(100% + var(--menu-gap)); }
+.table-strip[data-compact=true] { padding: 0; border-radius: 7px; }
+.table-strip[data-compact=true] .anchor > button { width: 21px; height: 21px; min-width: 0; }
+.table-align { display: flex; justify-content: space-around; margin-bottom: 5px; }
+.table-controls .table-add {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  border-radius: 7px;
+}
+.table-controls .table-add svg { width: 14px; height: 14px; stroke-width: 2; }
+.table-controls .table-add:hover, .table-controls .table-add:focus-visible {
+  color: var(--paper);
+  background: var(--accent);
+}
+.table-cell-mark, .table-header-mark { position: absolute; }
+.table-header-mark { background: var(--tint); }
+.table-cell-mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.table-cell-mark::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  right: -2px;
+  bottom: -2px;
+  background: var(--accent);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--paper);
+}
+.table-row-line, .table-col-line { position: absolute; display: none; background: var(--accent); }
+.table-add.insert-row:is(:hover, :focus-visible) ~ .table-row-line,
+.table-strip:is(:has(.insert-row:is(:hover, :focus-visible))) ~ .table-row-line { display: block; height: 2px; }
+.table-add.insert-column:is(:hover, :focus-visible) ~ .table-col-line,
+.table-strip:is(:has(.insert-column:is(:hover, :focus-visible))) ~ .table-col-line { display: block; width: 2px; }
+@media print { .table-controls { display: none; } }

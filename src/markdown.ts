@@ -24,6 +24,7 @@ import { MathBlock } from './marks'
 import { codeBlockView } from './diagramView'
 import { diagramKind } from './diagrams'
 import { isAnchorLine, MarkdownAnchor } from './anchors'
+import { tableInsert, tableInsertHistory } from './tableCommands'
 
 export { insertMathBlock } from './marks'
 
@@ -118,6 +119,18 @@ const MarkdownCodeBlock = CodeBlockLowlight.extend({
 // The document serializer already separates blocks. The extra outer newlines
 // from the table renderer otherwise create blank paragraphs between tables.
 const MarkdownTable = Table.extend({
+  addCommands() {
+    return {
+      ...this.parent?.(),
+      addRowAfter: () => tableInsert('row'),
+      addRowBefore: () => tableInsert('row', true),
+      addColumnAfter: () => tableInsert('column'),
+      addColumnBefore: () => tableInsert('column', true),
+    }
+  },
+  addProseMirrorPlugins() {
+    return [...(this.parent?.() ?? []), tableInsertHistory()]
+  },
   renderMarkdown(node, helpers) {
     return renderTableToMarkdown(node, helpers).trim()
   },

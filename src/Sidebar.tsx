@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import {
   AlignLeft, Check, Clock3, FileText, FolderOpen, Monitor, Moon, PanelLeftClose, Plus, Sun,
   Type, Minus, BookOpen, FolderTree, Folder, ChevronRight, Keyboard,
@@ -21,15 +21,84 @@ export type Preferences = {
 export type Request = 'new' | 'open' | 'quit' | 'sample' | 'tab' | { path: string }
 export type Panel = 'outline' | 'articles' | 'tree'
 
-export function Sidebar({ items, current, jump, recents, request, prefs, update, panel, setPanel, path, help }: {
-  items: Heading[]; current: number; jump: (item: Heading) => void; recents: string[]
+type OutlineProps = { items: Heading[]; current: number; jump: (item: Heading) => void }
+type Branch = { item: Heading; index: number; children: Branch[]; end: number }
+
+// Use the nearest less-indented heading, even when authors skip levels.
+function branches(items: Heading[]) {
+  const roots: Branch[] = []
+  const stack: Branch[] = []
+  items.forEach((item, index) => {
+    while (stack.length && stack.at(-1)!.item.level >= item.level) stack.pop()!.end = index
+    const group = stack.at(-1)?.children ?? roots
+    const branch = { item, index, children: [], end: items.length }
+    group.push(branch)
+    stack.push(branch)
+  })
+  return roots
+}
+
+function revealHeading(row: HTMLButtonElement | null) {
+  const nav = row?.closest('nav')
+  if (!row || !nav) return
+  const bounds = nav.getBoundingClientRect()
+  const { top, bottom } = row.getBoundingClientRect()
+  if (top < bounds.top) nav.scrollTop -= bounds.top - top
+  else if (bottom > bounds.bottom) nav.scrollTop += bottom - bounds.bottom
+}
+
+export function Outline({ items, current, jump, visible = true }: OutlineProps & { visible?: boolean }) {
+  const roots = useMemo(() => branches(items), [items])
+  const [folds, setFolds] = useState(() => new Map<number, string>())
+  useEffect(() => {
+    // Reveal only the ancestors of a new destination. Keep sibling folds intact.
+    setFolds(previous => {
+      let next = previous
+      let group = roots
+      while (group.length) {
+        const parent = group.find(b => b.index < current && current < b.end)
+        if (!parent) break
+        if (next.has(parent.index)) {
+          if (next === previous) next = new Map(previous)
+          next.delete(parent.index)
+        }
+        group = parent.children
+      }
+      return next
+    })
+  }, [current])
+  function render({ item, index, end, children }: Branch, depth: number): ReactNode {
+    const folded = folds.get(index) === item.title
+    const selected = index === current || (folded && index < current && current < end)
+    function toggle() {
+      const next = new Map(folds)
+      if (folded) next.delete(index)
+      else next.set(index, item.title)
+      setFolds(next)
+    }
+    return <li key={index} className="outline-entry" style={{ '--indent': depth * 17 + 'px' } as CSSProperties}>
+      <div className="outline-row">
+        {children.length > 0 && <button className="fold" aria-expanded={!folded}
+          aria-label={(folded ? '展开' : '折叠') + item.title} onClick={toggle}><ChevronRight /></button>}
+        <button className="heading" aria-current={selected} ref={selected ? revealHeading : null} data-pos={item.pos}
+          title={'H' + item.level + ' · ' + item.title} onClick={() => jump(item)}><span>{item.title}</span></button>
+      </div>
+      {children.length > 0 && !folded && <ul className={children.some(c => c.children.length) ? '' : 'leaves'}>
+        {children.map(child => render(child, depth + 1))}
+      </ul>}
+    </li>
+  }
+  return visible ? <ul className="outline">{roots.map(branch => render(branch, 0))}</ul> : null
+}
+
+export function Sidebar({ items, current, jump, recents, request, prefs, update, panel, setPanel, path, help, previewRef }: OutlineProps & {
+  recents: string[]; previewRef: RefObject<HTMLDivElement | null>
   request: (action: Request) => void; prefs: Preferences; update: (value: Partial<Preferences>) => void
   panel: Panel; setPanel: (panel: Panel) => void; path: string; help: () => void
 }) {
   const nextTheme = { system: 'light', light: 'dark', dark: 'system' } as const
   const labels = { system: '系统', light: '浅色', dark: '深色' }
   const [appearance, setAppearance] = useState(false)
-  const baseLevel = items.reduce((a, b) => Math.min(a, b.level), 6)
   const dirs = new Map<string,string[]>()
   if (panel === 'tree') for (const file of recents) {
     const dir = file.slice(0, -basename(file).length).replace(/[\\/]$/, '')
@@ -67,15 +136,10 @@ export function Sidebar({ items, current, jump, recents, request, prefs, update,
       </> : panel === 'articles' ? <>
         {recents.map(row)}
         <button onClick={() => request('sample')}><BookOpen /><span>使用指南.md</span></button>
-      </> : <>
-        {!items.length && <p className="subtle">文档中的标题会显示在这里</p>}
-        {items.map((item, i) => <button key={i} className="heading" aria-current={i === current}
-          style={{ paddingLeft: 12 + Math.min(4, item.level - baseLevel) * 14 }} title={item.title}
-          onClick={() => jump(item)}>
-          <small>H{item.level}</small><span>{item.title}</span>
-        </button>)}
-      </>}
+      </> : !items.length && <p className="subtle">文档中的标题会显示在这里</p>}
+      <Outline items={items} current={current} jump={jump} visible={panel === 'outline'} />
     </nav>
+    <div ref={previewRef} className="cursor-preview-slot" />
     <div className="landscape" aria-hidden />
     <div className="side-foot">
       <div className="anchor">

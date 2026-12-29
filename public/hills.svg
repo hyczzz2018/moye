@@ -1,26 +1,83 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 200" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 225" fill="none">
 <defs>
-  <linearGradient id="fog" x1="0" y1="0" x2="0" y2="1">
-    <stop stop-color="#86ada3" stop-opacity=".52"/><stop offset="1" stop-color="#b5ccc4" stop-opacity="0"/>
+  <linearGradient id="visSun" x2=".2" y2="1">
+    <stop stop-color="#ed9976" stop-opacity=".82"/><stop offset="1" stop-color="#efb188" stop-opacity=".58"/>
   </linearGradient>
-  <linearGradient id="water" x2="0" y2="1">
-    <stop stop-color="#468678" stop-opacity=".56"/><stop offset=".95" stop-color="#74a798" stop-opacity="0"/>
+  <radialGradient id="visHaze">
+    <stop stop-color="#f9cf9c" stop-opacity=".28"/><stop offset="1" stop-color="#ffe2ca" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="visFar" x2=".02" y2="1">
+    <stop stop-color="#74a499" stop-opacity=".34"/><stop offset=".87" stop-color="#a5c6bd" stop-opacity="0"/>
   </linearGradient>
+  <linearGradient id="visMid" x2="0" y2="1">
+    <stop stop-color="#6f9f94" stop-opacity=".51"/><stop offset=".94" stop-color="#a2c9c0" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="visFront" x2="0" y2="1">
+    <stop stop-color="#4a897d" stop-opacity=".61"/><stop offset="1" stop-color="#9cbbb1" stop-opacity=".04"/>
+  </linearGradient>
+  <linearGradient id="visShore" x2=".12" y2="1">
+    <stop stop-color="#548f81" stop-opacity=".87"/><stop offset="1" stop-color="#699d90" stop-opacity=".44"/>
+  </linearGradient>
+  <linearGradient id="visPool" x2="0" y2="1">
+    <stop stop-color="#659f93" stop-opacity=".27"/><stop offset="1" stop-color="#8eb6a9" stop-opacity="0"/>
+  </linearGradient>
+  <path id="visFir" d="M0 0l-.9 3.2.35-.13L-1.6 6l.67-.21-1.31 2.7.79-.22L-2.7 11l1.03-.38-1.49 2.76 2.72-.36v1.91h.79V13l2.41.35-1.16-2.71.95.28-1.41-2.7.84.25L.8 5.69l.63.32L.44 3l.37.17Z"/>
+  <path id="visGull" d="M0 1.3Q5-.1 8.7 3.44 10.5-.2 16 0Q11.1 1.42 9.51 5.54C9.25 6.1 8.66 6.03 8.31 5.51Q5.34 1.97 0 1.3Z"/>
 </defs>
-<circle cx="169" cy="50" r="16.5" fill="#df9171" opacity=".66"/>
-<g fill="url(#fog)">
-  <path d="M-5 77Q7 72 17 70L35 64Q49 55 57 61L71 66Q80 66 89 73L105 80L129 77L170 64L182 67Q202 67 208 57L223 53Q237 42 249 49L270 44V148H-5Z"/>
-  <path d="M-2 91L12 89Q32 83 43 86L73 77Q94 69 110 76L149 89Q170 93 184 86L207 83L267 64V143H-2Z"/>
-  <path d="M0 112L38 109Q59 113 81 103Q115 94 151 99Q175 99 202 80L243 72L261 64V144H0Z"/>
+<circle cx="167" cy="68" r="68" fill="url(#visHaze)"/>
+<circle cx="167" cy="68" r="16.4" fill="url(#visSun)"/>
+<path fill="#eef3e9" opacity=".36" d="M163 75.2l19.1-.34 3-1 4.9.25 4.1-.88 16.4 2.02-16.5.47-17.8-.18Z"/>
+<g fill="#588d80" opacity=".58">
+  <use href="#visGull" transform="translate(63 76) rotate(-6) scale(.71)"/>
+  <use href="#visGull" transform="translate(78 61) rotate(8) scale(1.06)"/>
+  <use href="#visGull" transform="translate(99 53) rotate(-9) scale(.83)"/>
 </g>
-<g fill="url(#water)">
-  <path d="M0 75Q12 80 26 83L43 90Q59 92 73 101L96 110Q109 117 134 119L161 129L0 146Z"/>
-  <path d="M0 105Q8 109 21 110Q44 112 61 126L95 133L0 147Z"/>
-  <path d="M262 96L251 100Q239 109 222 113L191 125L160 132L261 148Z"/>
+<path fill="url(#visFar)" d="M-1 109l13-7 7-1 7-4 9-2 8-4 5-.5 6-4.5q6-3 10-1l7.7 5.2 7.9 1.5 7 4.3 7.4 2 12 7 14 1 12-3 11-6 12-3 9-3 13-1 11-5 12-2 7.7-5.3 4.7-.7 8-5q5-3 10 1l5.6 1 5-4 10-2v62H-1Z"/>
+<path fill="url(#visFar)" d="M-1 114l22-8 8 2 17-6 23 6 11 1 13-4 11-2 7-3q8-3 14-1l7 4 8 1 8 4 13 2 11 3 14-5 14-1 20-6 31-4v45H-1Z"/>
+<path fill="url(#visMid)" d="M251 88.5l-8 4.1-8 1.6-13 6.3-5 1.6-4.4-.5-8.6 2.4-5-1q-6-.8-11 1.6l-5 3.8-8 2.6-6 3.3-9 1.2-7 3.5-12 2-20 6-58 6-32 8-15 9h235Z"/>
+<path fill="url(#visMid)" d="M-1 91l8.3 3 5 4.2 4.9 1.1 9.2 3.9 6 .9 7.6 2.9 7 1q6-.1 10 2l6 2 8-1 9 2 8 3.7 7 1 17 7.3 17 1 39 13v11H-1Z"/>
+<path fill="url(#visFar)" d="M-1 130l10-3 17-1 21-3 8-5 9-1 15-5 8-1 14 2 12 4 9 .2 17 7 23 4 15-1 16 4 21 2 37-6v14H-1Z"/>
+<path fill="url(#visFront)" d="M251 106l-11 2.5-5 3.7-11 2.8-5 3-7 .8-5 1.5-6.8.7-11.6 4-7.6.8-19 4.4-6 .1-18 6.2L93 142l-16 4h174Z"/>
+<path fill="url(#visFront)" d="M-1 114l14 5 11.7 1 8.4 3.7 10.9 1.1 9.4 3.2 14.6.8 9.6 3.1 19.4 1.9 13 3.2 23 2.6 10 2.4-25 1.2-37 4.8H-1Z"/>
+<path fill="url(#visPool)" d="M251 141l-45 2-8 1.4-35 .8-21 2.3 35 1.2 4.8.7-34 1.6 48 1.2 20 3 35 12ZM-1 151l43 .9 20 2.9 24 1.2 12 2-58 2 10 2-18 1.9L-1 177Z"/>
+<g fill="#6a9c8e" opacity=".58">
+  <use href="#visFir" transform="translate(217 131) scale(.55)"/>
+  <use href="#visFir" transform="translate(220 128) scale(.79)"/>
+  <use href="#visFir" transform="translate(223 126) scale(.95)"/>
+  <use href="#visFir" transform="translate(231 125) scale(.96)"/>
+  <use href="#visFir" transform="translate(235 119) scale(1.3)"/>
+  <use href="#visFir" transform="translate(240 122) scale(1.2)"/>
+  <use href="#visFir" transform="translate(244 115) scale(1.55)"/>
+  <use href="#visFir" transform="translate(249 117) scale(1.3)"/>
+  <path d="M250 127l-12 5-14 4-8 1-7 2-7 1-6 2-13 1-15 1 42 1 35-2 5 1Z"/>
 </g>
-<g stroke="#658f85" opacity=".55" stroke-width="1" stroke-linecap="round">
-  <path d="M76 139h38m-95 0h29m143-1h45m-136 6h33m-6 6h43m13-4h28m-175 9h32m26 6h58m9 9h26m-111 6h40" opacity=".52"/>
-  <path d="M88 41q7-1 10 4q1-6 8-8m4-10q5 0 7 3q2-5 7-6M72 53q5 0 6 3q2-5 6-5" stroke-width="1.3"/>
+<g fill="url(#visShore)">
+  <use href="#visFir" transform="translate(1 119) scale(1.85)"/>
+  <use href="#visFir" transform="translate(8 123) scale(1.69)"/>
+  <use href="#visFir" transform="translate(13 117) scale(2.16)"/>
+  <use href="#visFir" transform="translate(18 126) scale(1.45)"/>
+  <use href="#visFir" transform="translate(21 133) scale(1.03)"/>
+  <use href="#visFir" transform="translate(25 126) scale(1.56)"/>
+  <use href="#visFir" transform="translate(30 131) scale(1.18)"/>
+  <use href="#visFir" transform="translate(34 135) scale(.81)"/>
+  <path d="M-1 135l5.4 1.7 6.2-.7 8.4 4 5 1 9 3 6 2 17 .5 12 2.8 7 .7 3 1.1 19 1.2 10 1.6-40 .4-48-2.4-20-.7Z"/>
 </g>
-<path d="M139 138q14 3 26-1l-5 4h-17zM151 137l1-18q6 10 6 16z" fill="#598e80" opacity=".75"/>
+<g fill="#5b9083">
+  <path fill="#e9f1e4" opacity=".87" d="M39 144l5-4 12 4v4l-17-.5ZM54 146l5-3 9 2v4l-14-1Z"/>
+  <path opacity=".76" d="M36 144q4-.8 7-5h10q1 2.9 6 4l-2 1-9 .7-4.5-3.8-4.9 3.7ZM51.5 146q4.5-.9 6.7-4.1l8.2.1q1.8 2.4 5.2 3l-2.6 1h-7.6l-3-2.4-3.7 2.4Z"/>
+  <path opacity=".67" d="M42 144h2v3.7h-2zm6 1.4h1v1h-1zm9 .4h1.6v2.3H57zm6 1.3h1.1v1.4H63Z"/>
+</g>
+<g stroke-linecap="round">
+  <path stroke="#779f96" opacity=".42" stroke-width=".8" d="M83 148h38m4 0h6m45-1h20m25-1h18m-187 9h16m-56 3h21m150-2h36m-122 9h31m79 5h27M32 180h42m5 0h5m-27 15h21m105-11h16m-109 21h24"/>
+  <path stroke="#fffcf3" opacity=".36" stroke-width=".8" d="M0 154h45m19 3h31m22-14h31m-16 8h32m22 2h31m-169 19h35m-22 15h26m64 2h19"/>
+  <path stroke="#e7b99a" opacity=".61" stroke-width=".9" d="M159 147h11m-13 8h21m-15 6h7m-5 21h9m-13-12h13"/>
+</g>
+<g fill="#518d80">
+  <path opacity=".84" d="M124 174q9 2.6 23.6 1.6l9.5-2.6-4.8 4.5-22.2.1Z"/>
+  <path opacity=".7" d="M138 173q2.4-10 1.1-22.2 7.9 7 8.4 20.2Z"/>
+  <path opacity=".44" d="M136.5 173.3q1.6-8 1.4-16.3-3.4 5.9-10.2 13.4Z"/>
+  <path opacity=".85" d="M138.8 150l.7-.2q1.2 14.4-1.2 26.3l-.75-.04q2.6-14 1.25-26.06Z"/>
+  <path opacity=".18" d="M127 180l24 .2-8 1.2-10-.3Zm4 3h12l-3 1h-5Zm8.1 8l4.9.2-5.5 6Zm-1.1-5h9l-1 2-7.3.5Z"/>
+</g>
+<path stroke="#6b9b8e" opacity=".42" stroke-width=".8" stroke-linecap="round" d="M109 178.4h51m4 0h8m-50 7h17m-24 10h44m-18 12h13"/>
 </svg>

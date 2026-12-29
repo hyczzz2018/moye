@@ -1,0 +1,108 @@
+.cursor-nav {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+  margin-left: -5px;
+}
+.cursor-nav::after {
+  content: '';
+  height: 16px;
+  width: 1px;
+  margin-left: 9px;
+  background: var(--line);
+}
+.cursor-nav .icon-btn:is(:hover, :focus-visible, [aria-describedby]):enabled {
+  color: var(--accent);
+  background: var(--tint);
+}
+
+.cursor-preview-slot { position: relative; flex: none; height: 0; z-index: 2; }
+nav .heading[data-history-target] { position: relative; padding-right: 28px; }
+nav .heading[data-history-target]::after {
+  content: '';
+  position: absolute;
+  right: 12px;
+  top: calc(50% - 3px);
+  height: 6px;
+  width: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--tint);
+}
+.cursor-preview {
+  display: flex;
+  position: absolute;
+  top: 0;
+  inset-inline: 14px;
+  height: auto;
+  text-align: left;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 12px 13px;
+  gap: 8px;
+  font-size: 13px;
+  background: var(--paper);
+  color: var(--body);
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 3px #1520330a, 0 6px 18px #15203312;
+}
+.dark .cursor-preview { background: var(--panel); box-shadow: var(--shadow); }
+button.cursor-preview:hover:enabled { background: var(--paper); border-color: var(--accent); }
+.cursor-nav > .cursor-preview {
+  pointer-events: none;
+  top: calc(100% + 7px);
+  inset-inline: 0 auto;
+  z-index: 29;
+  width: 272px;
+}
+.cursor-target { display: flex; align-items: center; gap: 6px; color: var(--strong); white-space: nowrap; }
+.cursor-target strong { overflow: hidden; text-overflow: ellipsis; }
+.cursor-target kbd {
+  margin-left: auto;
+  padding: 1px 5px;
+  line-height: 1.4;
+  font-family: inherit;
+  font-size: 12px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--hover);
+  color: var(--muted);
+}
+.cursor-excerpt {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  max-height: 5.1em;
+  overflow: hidden;
+}
+.cursor-mark {
+  display: inline-block;
+  height: 1.1em;
+  width: 2px;
+  background: var(--accent);
+  vertical-align: -.15em;
+}
+/* Reserve space for the filename and the native title bar drag region.
+   When the arrows no longer fit, the same actions remain in More. */
+@container (max-width: 690px) {
+  header .cursor-nav + .filename svg.lucide,
+  header .cursor-nav ~ .switch svg.lucide { display: none; }
+  header .cursor-nav { gap: 0; }
+  header .cursor-nav::after { margin-left: 4px; }
+}
+@container (max-width: 605px) {
+  [data-frame] header .cursor-nav ~ .primary.save svg.lucide { display: none; }
+  [data-frame] header .cursor-nav ~ .primary.save { padding-inline: 9px; }
+}
+@container (max-width: 585px) {
+  [data-frame] header .cursor-nav:not(:first-child) { display: none; }
+}
+@container (max-width: 540px) {
+  [data-frame] header .cursor-nav { display: none; }
+}
+@container (max-width: 470px) {
+  header .cursor-nav { display: none; }
+}

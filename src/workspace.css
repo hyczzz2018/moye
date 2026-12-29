@@ -60,18 +60,6 @@ dialog .modal-title svg.lucide { width: 14px; height: 14px; stroke-width: 2; }
 .quick-results button[aria-current=true] { background: var(--tint); color: var(--strong); }
 .quick-results span, .quick-results small { overflow: hidden; text-overflow: ellipsis; }
 .quick-results small { display: block; font-size: 12px; color: var(--muted); }
-.tiptap { line-height: 1.92; letter-spacing: .012em; padding-top: clamp(38px, 5.6vh, 63px); }
-.tiptap h1 { letter-spacing: -.018em; font-size: 2.08em; font-weight: 690; }
-.tiptap h2 { font-weight: 640; letter-spacing: -.01em; }
-.tiptap blockquote {
-  border: 0;
-  background: var(--tint);
-  position: relative;
-  padding: .78em 1.25em .78em 1.48em;
-  border-radius: 12px;
-  color: var(--strong);
-}
-.tiptap blockquote::before { content: ''; position: absolute; left: 10px; top: 12px; bottom: 12px; width: 3px; background: var(--accent); border-radius: 3px; opacity: .64; }
 .tiptap :not(pre) > code { border: none; border-radius: 6px; background: var(--code); padding: .16em .4em; font-size: .865em; }
 .tiptap ul[data-type=taskList] input { border-radius: 5px; width: 17px; height: 17px; }
 .tiptap ul[data-type=taskList] li { gap: 10px; }

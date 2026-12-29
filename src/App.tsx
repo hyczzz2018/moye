@@ -6,7 +6,8 @@ import {
 } from 'lucide-react'
 import { desktop, mac } from './files'
 import { destinationFor, type ReadingPlace } from './links'
-import { textChange } from './history'
+import { documentChange, textChange } from './history'
+import { CursorNav } from './CursorNav'
 import { jumpToAnchor } from './anchors'
 import { WindowControls, ResizeEdges, dragHeader } from './WindowControls'
 import { tabName, useFiles, useTabs, type Tab, type Tabs } from './useFiles'
@@ -18,6 +19,8 @@ import { GlobalSearch } from './GlobalSearch'
 import { findHits } from './find'
 import { FindBar } from './FindBar'
 import { LinkDialog, Toolbar } from './Toolbar'
+import { TableControls } from './TableControls'
+import { revealTableCell } from './tableCommands'
 import { Modal, Popover, Tool } from './ui'
 import { ImageDialog, PreferencesDialog, QuickOpen, ShortcutHelp } from './Dialogs'
 import { useKeyboard } from './keyboard'
@@ -98,6 +101,7 @@ function Workspace({ updates, session, manager, prefs, update, dark }: Settings 
   const [words, setWords] = useState(0)
   const area = useRef<HTMLTextAreaElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
+  const previewRef = useRef<HTMLDivElement>(null)
   const tick = useRef<number | undefined>(undefined)
   const frame = useRef(0)
   const startInSource = useRef(source)
@@ -237,6 +241,7 @@ function Workspace({ updates, session, manager, prefs, update, dark }: Settings 
         el.scrollTop = previous.offset === undefined || previous.source !== source
           ? previous.top : el.scrollTop + caretY(pos) - previous.offset
         el.scrollLeft = previous.left ?? 0
+        if (!source) revealTableCell(editor)
         trackCaret(pos)
       })
     } else if (target.fragment && (source || !jumpToAnchor(editor.view, target.fragment))) {
@@ -342,6 +347,14 @@ function Workspace({ updates, session, manager, prefs, update, dark }: Settings 
     }
     locate(item.pos)
   }
+  function remapHistory(inSource: boolean, transform: (pos: number) => number) {
+    manager.history.map(session.id, inSource, transform)
+    // A cross-mode Back/Forward has already popped its destination.
+    const target = manager.navigation
+    if (target?.id === session.id && target.place?.source === inSource) {
+      manager.navigate({ ...target, place: { ...target.place, pos: transform(target.place.pos) } })
+    }
+  }
   function toggleSource() {
     const text = read()
     if (source && text !== richText(editor, original.current)) {
@@ -351,7 +364,9 @@ function Workspace({ updates, session, manager, prefs, update, dark }: Settings 
         return
       }
       try {
+        const previous = editor.state.doc
         editor.commands.setContent(text, { contentType: 'markdown', emitUpdate: false, errorOnInvalidContent: true })
+        remapHistory(false, documentChange(previous, editor.state.doc))
         original.current = { node: editor.state.doc, text }
       } catch { notify('未能解析文档，已保留全部源码。'); return }
     }
@@ -368,7 +383,7 @@ function Workspace({ updates, session, manager, prefs, update, dark }: Settings 
       const match = text.indexOf(before + after, offset)
       const pos = match < 0 ? offset : match + before.length
       if (areaEl.value !== text) {
-        manager.history.map(session.id, true, textChange(sourceText.current, text, text.length))
+        remapHistory(true, textChange(sourceText.current, text, text.length))
         areaEl.value = text
       }
       sourceText.current = text
@@ -471,12 +486,13 @@ function Workspace({ updates, session, manager, prefs, update, dark }: Settings 
       (typewriter ? ' typewriter' : '') + (prefs.serif ? ' serif' : '')}
     style={{ '--font-size': prefs.size + 'px', '--traffic-space': 8800 / manager.zoom + 'px' } as CSSProperties}>
     {integrated && !mac && <ResizeEdges />}
-    {!focus && prefs.sidebar && <Sidebar items={items} current={current} jump={jump} recents={paths}
+    {!focus && prefs.sidebar && <Sidebar items={items} current={current} jump={jump} recents={paths} previewRef={previewRef}
       request={files.request} prefs={prefs} update={update} path={files.path} panel={panel} setPanel={setPanel} help={() => run('help')} />}
     <main>
       {focus && integrated && <div className="focus-handle">{controls}</div>}
       {!focus && <header>
         {!prefs.sidebar && <Tool title={'展开侧栏 · ' + hint('sidebar')} icon={PanelLeftOpen} action={() => run('sidebar')} />}
+        {active && <CursorNav manager={manager} run={run} previewRef={previewRef} headings={items} />}
         <button className="filename" title={(files.path || files.name) + ' · ' + hint('quick')} onClick={() => run('quick')}>
           <FileText /><strong>{files.name}</strong>
           {files.dirty && <span className="dirty" title="有修改尚未保存" />}
@@ -522,6 +538,7 @@ function Workspace({ updates, session, manager, prefs, update, dark }: Settings 
           onClickCapture={linkClick}>
           <EditorContent editor={editor} />
         </div>
+        {active && !source && <TableControls editor={editor} />}
         <textarea hidden={!source} aria-label="Markdown 源码" placeholder="开始写作…" ref={area}
           className="source" spellCheck={false} wrap="off" defaultValue={startInSource.current ? initial.text : ''}
           onInput={sourceChanged} onSelect={e => {

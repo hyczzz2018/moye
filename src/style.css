@@ -29,7 +29,8 @@ body { margin: 0; overflow: hidden; }
   --veil: rgba(250,251,253,.87);
   --measure: 744px;
   --inset: clamp(36px, 6.4vw, 96px);
-  --mono: "SFMono-Regular", Consolas, "Liberation Mono", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", monospace;
   display: flex;
   height: 100vh;
   background: radial-gradient(ellipse 32% 62% at 5% 92%, #cee4de, transparent),
@@ -97,25 +98,27 @@ aside {
   flex-shrink: 0;
   position: relative;
   border-right: 1px solid var(--line);
-  background: rgba(250,251,253,.38);
-  box-shadow: inset 0 1px 0 #ffffff70;
-  -webkit-backdrop-filter: blur(24px) saturate(115%);
-  backdrop-filter: blur(24px) saturate(115%);
+  font-family: var(--sans);
+  background: linear-gradient(166deg, #f4f6fb55 5%, #f0f4f6bd 44%, #dfefea99 97%);
+  -webkit-backdrop-filter: saturate(115%);
+  backdrop-filter: saturate(115%);
 }
-.dark aside { background: rgba(38,40,45,.44); box-shadow: none; }
+.dark aside {
+  background: linear-gradient(166deg, #25272f77 5%, #212b30c0 44%, #1f3132a3 97%);
+}
 .brand, header, .side-foot, footer, .toolbar, .file-actions, .nav-tabs, .filename,
 .switch, .modal-title, .actions, .font-step, .file-state {
   display: flex;
   align-items: center;
   flex-shrink: 0;
 }
-.brand { height: 71px; padding: 0 14px 0 21px; gap: 10px; }
+.brand { height: 66px; padding: 0 14px 0 20px; gap: 10px; }
 .brand strong { font-size: 18px; font-weight: 660; letter-spacing: 1px; }
 .brand img { display: block; filter: drop-shadow(0 2px 3px #0d796326); }
 .brand svg.lucide { width: 18px; height: 18px; }
-.file-actions { padding: 5px 18px 25px; gap: 10px; }
+.file-actions { padding: 6px 16px 22px; gap: 10px; }
 .file-actions button {
-  height: 34px;
+  height: 35px;
   flex: 1;
   border-radius: 10px;
   background: var(--control);
@@ -124,11 +127,11 @@ aside {
   box-shadow: var(--bevel);
 }
 .file-actions button:hover:enabled { background: var(--paper); color: var(--accent); }
-.nav-tabs { margin: 0 16px; border-radius: 10px; padding: 3px; background: var(--hover); box-shadow: inset 0 1px 2px #00000006; }
+.nav-tabs { margin: 0 14px; border-radius: 10px; padding: 3px; background: var(--hover); box-shadow: inset 0 1px 2px #00000006; }
 .nav-tabs button {
   flex: 1;
   height: 28px;
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 0 4px;
   color: var(--muted);
   border-radius: 7px;
@@ -138,17 +141,36 @@ aside {
 .nav-tabs button[aria-label="文件树"] { flex: 0 0 36px; }
 .nav-tabs button[aria-pressed=true], .nav-tabs button[aria-pressed=true]:hover { background: var(--control); color: var(--ink); box-shadow: var(--bevel); font-weight: 580; }
 .nav-tabs svg.lucide { width: 15px; height: 15px; }
-nav { position: relative; z-index: 1; overflow-y: auto; padding: 17px 12px; }
-nav button { font-size: 13.5px; justify-content: flex-start; gap: 10px; width: 100%; height: 35px; border-radius: 9px; margin-bottom: 3px; }
+nav { position: relative; z-index: 1; overflow-y: auto; padding: 16px 12px 8px; }
+nav button { font-size: 14px; justify-content: flex-start; gap: 10px; width: 100%; height: 35px; border-radius: 9px; margin-bottom: 3px; }
 nav span, .filename strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-nav small { font-size: 12px; font-weight: 540; color: var(--faint); letter-spacing: .015em; }
 nav button[aria-current=true], nav button[aria-current=true]:hover { background: var(--tint); color: var(--strong); font-weight: 600; }
-nav button[aria-current=true] small { color: var(--strong); }
-.dark nav button[aria-current=true] small { color: var(--accent); }
 nav svg.lucide { width: 15px; height: 15px; color: var(--muted); }
+.outline, .outline ul { list-style: none; margin: 0; padding: 0; }
+.outline-row, .outline-entry { position: relative; }
+.outline .heading { padding-left: calc(var(--indent) + 32px); }
+.outline .leaves .heading { padding-left: calc(var(--indent) + 17px); }
+.outline > li > .outline-row .heading { font-weight: 600; }
+.outline .fold {
+  position: absolute; z-index: 1; top: 5px; left: calc(var(--indent) + 4px);
+  width: 25px; height: 25px; padding: 0; justify-content: center;
+}
+.fold[aria-expanded=true] svg { transform: rotate(90deg); }
+.outline ul > li::before, .outline-row::before {
+  content: ''; position: absolute; left: calc(var(--indent) - 1px); top: -3px;
+  width: 1px; bottom: 3px; background: color-mix(in srgb, var(--muted) 21%, transparent);
+  pointer-events: none;
+}
+.outline ul > li:last-child::before { bottom: auto; height: 21px; }
+.outline-row::before { height: 1px; width: 7px; top: 17px; left: var(--indent); }
+.outline > li > .outline-row::before { display: none; }
+.outline ul .heading[aria-current=true]::before {
+  content: ''; position: absolute; left: calc(var(--indent) - 2px); top: 9px;
+  height: 17px; width: 3px; background: var(--accent); border-radius: 3px;
+}
 .subtle { padding: 6px 9px; line-height: 1.7; font-size: 13px; color: var(--muted); }
-.landscape { flex: 1 2 0; min-height: 0; background: url('/hills.svg') center bottom / 100% auto no-repeat; opacity: .76; mask-image: linear-gradient(to bottom, transparent, black 26px); -webkit-mask-image: linear-gradient(to bottom, transparent, black 26px); }
-.dark .landscape { opacity: .48; }
+.landscape { flex: 1 2 0; min-height: 0; background: url('/hills.svg') center bottom / 100% auto no-repeat; mask-image: linear-gradient(to bottom, transparent, black 26px); -webkit-mask-image: linear-gradient(to bottom, transparent, black 26px); }
+.dark .landscape { opacity: .58; }
 .side-foot { justify-content: space-between; padding: 0 14px 0 11px; gap: 5px; height: 54px; }
 .side-foot button { font-size: 13px; color: var(--muted); }
 main { flex: 1; container-type: inline-size; background: var(--paper); }
@@ -277,5 +299,8 @@ dialog input { width: 100%; margin-top: 6px; border: 1px solid var(--line); bord
   .switch button, .primary.save { padding: 0 7px; }
 }
 @media (max-width: 710px) {
-  aside { position: absolute; inset: 0 auto 0 0; z-index: 40; box-shadow: var(--shadow); }
+  .app[data-skin] aside {
+    position: absolute; inset: 0 auto 0 0; z-index: 40;
+    background-color: var(--panel); box-shadow: var(--shadow);
+  }
 }
