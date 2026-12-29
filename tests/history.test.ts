@@ -1,9 +1,31 @@
 import { expect, it } from 'vitest'
-import { CursorHistory, textChange } from '../src/history'
+import { Schema } from '@tiptap/pm/model'
+import { CursorHistory, documentChange, textChange } from '../src/history'
 import { actionFor } from '../src/shortcuts'
 
 const at = (pos: number, id = 1, source = false) => ({ pos, id, source, top: pos * 2, left: 10 })
 const open = () => true
+
+it('previews the next live location without advancing or pruning either stack', () => {
+  const h = new CursorHistory()
+  const changes: boolean[] = []
+  const unsubscribe = h.subscribe(() => changes.push(!!h.peek('forward', open)))
+  h.remember(at(5))
+  h.remember(at(11, 2, true))
+  h.map(1, false, pos => pos + 3)
+  const firstOnly = (id: number) => id === 1
+  expect(h.peek('back', firstOnly)).toEqual({ ...at(5), pos: 8 })
+  expect(h.peek('back', open)).toEqual(at(11, 2, true))
+  expect(h.peek('forward', open)).toBeUndefined()
+  expect(changes).toEqual([false, false])
+  expect(h.travel('back', at(20), firstOnly)).toEqual({ ...at(5), pos: 8 })
+  expect(h.peek('forward', open)).toEqual(at(20))
+  h.remember(at(3))
+  expect(changes).toEqual([false, false, true, false])
+  unsubscribe()
+  h.travel('back', at(20), open)
+  expect(changes).toHaveLength(4)
+})
 
 it('traverses multiple jumps in both directions and drops the abandoned branch', () => {
   const h = new CursorHistory()
@@ -38,6 +60,20 @@ it('limits history to 100 and skips closed tabs on forward', () => {
   for (let i = 119; i >= 20; i--) expect(h.travel('back', at(i+1,i+1), open)?.pos).toBe(i)
   expect(h.travel('back', at(20,20), open)).toBeUndefined()
   expect(h.travel('forward', at(20,20), id => id > 50)?.pos).toBe(51)
+})
+
+it('keeps rich cursors on the same passage when Markdown inserts or removes earlier paragraphs', () => {
+  const schema = new Schema({ nodes: { doc: { content: 'paragraph+' }, paragraph: { content: 'text*' }, text: {} } })
+  const doc = (...lines: string[]) => schema.node('doc', null, lines.map(s => schema.node('paragraph', null, schema.text(s))))
+  const before = doc('拱宸桥下', '小河直街')
+  const after = doc('拱宸桥下', '沿途停靠', '小河直街')
+  const pos = before.firstChild!.nodeSize + 3
+  const next = documentChange(before, after)(pos)
+  expect(after.resolve(next).parent.textContent).toBe('小河直街')
+  expect(after.resolve(next).parentOffset).toBe(2)
+  expect(documentChange(after, before)(next)).toBe(pos)
+  expect(documentChange(before, after)(2)).toBe(2)
+  expect(documentChange(before, before)(pos)).toBe(pos)
 })
 
 it('maps textarea positions through Chinese edits, deletion and repeated text', () => {
