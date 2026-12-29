@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import {
-  ArrowLeft, ArrowRight, BookOpen, Check, CodeXml, Ellipsis, FilePlus2, FileText, FolderOpen, Maximize, Focus,
+  ArrowUpCircle, ArrowLeft, ArrowRight, BookOpen, Check, CodeXml, Ellipsis, FilePlus2, FileText, FolderOpen, Maximize, Focus,
   Minimize, PanelLeftOpen, PencilLine, Save, SaveAll, Search, Settings2, Keyboard, X, AlignCenter,
 } from 'lucide-react'
 import { desktop, mac } from './files'
@@ -13,6 +13,7 @@ import { tabName, useFiles, useTabs, type Tab, type Tabs } from './useFiles'
 import { outline, richText, sourceFirst, wordCount, type Heading } from './document'
 import { makeExtensions, sourceIssueLine } from './markdown'
 import { Sidebar, skins, type Preferences, type Panel } from './Sidebar'
+import { UpdateDialog, useUpdates, type Updates } from './Updates'
 import { GlobalSearch } from './GlobalSearch'
 import { findHits } from './find'
 import { FindBar } from './FindBar'
@@ -23,7 +24,7 @@ import { useKeyboard } from './keyboard'
 import { hint } from './shortcuts'
 
 type Dialog = 'globalSearch' | 'quick' | 'preferences' | 'help' | 'image' | 'link'
-type Settings = { prefs: Preferences; update: (next: Partial<Preferences>) => void }
+type Settings = { updates: Updates; prefs: Preferences; update: (next: Partial<Preferences>) => void }
 
 // Keep the old explicit light/dark choice. New profiles track the OS.
 function preferences(): Preferences {
@@ -67,6 +68,7 @@ function useAppearance({ theme, titlebar }: Preferences) {
 
 export function App() {
   const manager = useTabs()
+  const updates = useUpdates()
   const [prefs, setPrefs] = useState(preferences)
   const dark = useAppearance(prefs)
   function update(next: Partial<Preferences>) {
@@ -75,11 +77,11 @@ export function App() {
     try { localStorage.setItem('moye.prefs', JSON.stringify(options)) } catch { /* ephemeral profile */ }
   }
   return <>{manager.tabs.map(session =>
-    <Workspace dark={dark} key={session.id} session={session} manager={manager} prefs={prefs} update={update} />
+    <Workspace updates={updates} dark={dark} key={session.id} session={session} manager={manager} prefs={prefs} update={update} />
   )}</>
 }
 
-function Workspace({ session, manager, prefs, update, dark }: Settings & { dark: boolean; session: Tab; manager: Tabs }) {
+function Workspace({ updates, session, manager, prefs, update, dark }: Settings & { dark: boolean; session: Tab; manager: Tabs }) {
   const initial = session.note
   const active = session.id === manager.active
   const [source, setSource] = useState(() => sourceFirst(initial.path, initial.text))
@@ -125,6 +127,18 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
   const files = useFiles(session, manager, read, place, notify)
   const paths = useMemo(() => [...new Set([...files.recents, ...siblings])], [files.recents, siblings])
   const closing = manager.closing === session.id
+
+  // Only the visible tab handles the native menu. Preserve open forms and
+  // never put an update prompt over the unsaved-document confirmation.
+  useEffect(() => {
+    if (!mac || !desktop || !active || closing) return
+    const check = () => {
+      setMore(false)
+      void updates.check()
+    }
+    window.addEventListener('moye:check-updates', check)
+    return () => window.removeEventListener('moye:check-updates', check)
+  }, [active, closing, updates])
   const beforeClick = useRef<ReadingPlace | undefined>(undefined)
   const pendingMove = useRef<ReadingPlace | undefined>(undefined)
   function caretY(pos: number) {
@@ -478,6 +492,9 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
           {more && <Popover close={() => setMore(false)}>
             {menuItems.map(([action, label, Icon]) => <button key={action} onClick={() => run(action)}>
               <Icon />{label}<kbd>{hint(action)}</kbd></button>)}
+            {desktop && <button onClick={() => { setMore(false); void updates.check() }}>
+              <ArrowUpCircle />检查更新
+            </button>}
           </Popover>}
         </div>
         {controls}
@@ -537,7 +554,7 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
         <button className="primary" data-initial-focus disabled={files.busy} onClick={() => void files.save(false, true)}>保存</button>
       </div>
     </Modal> : active && <>
-      {dialog === 'preferences' && <PreferencesDialog prefs={prefs} update={update} close={closeDialog} />}
+      {dialog === 'preferences' && <PreferencesDialog updates={updates} prefs={prefs} update={update} close={closeDialog} />}
       {dialog === 'help' && <ShortcutHelp close={closeDialog} />}
       {dialog === 'globalSearch' && <GlobalSearch manager={manager} path={files.path} close={closeDialog}
         open={(id, path, query) => {
@@ -547,6 +564,7 @@ function Workspace({ session, manager, prefs, update, dark }: Settings & { dark:
       {dialog === 'quick' && <QuickOpen paths={paths} request={files.request} close={closeDialog} />}
       {dialog === 'image' && <ImageDialog editor={editor} close={closeDialog} />}
       {dialog === 'link' && <LinkDialog editor={editor} close={closeDialog} />}
+      {desktop && (!dialog || updates.result) && <UpdateDialog updates={updates} />}
     </>}
   </div>
 }

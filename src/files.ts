@@ -7,7 +7,9 @@ type LocalFile = {
 }
 export type Note = { path: string; text: string; sample?: boolean; local?: LocalFile }
 export type Theme = 'system' | 'light' | 'dark'
+export type ReleaseUpdate = { version: string; notes: string; url: string; package: string | null }
 export type Host = {
+  CheckUpdates(): Promise<ReleaseUpdate | null>
   FollowLink(base: string, target: string, web: boolean): Promise<Note | null>
   IsMaximized(): Promise<boolean>
   Appearance(theme: Theme): Promise<void>
@@ -54,6 +56,7 @@ function nativeHost(): Host | undefined {
     })
   }
   return {
+    CheckUpdates: () => send('check_updates'),
     FollowLink: (base, target, web) => send('follow_link', { base, target, web }),
     IsMaximized: () => send('is_maximized'),
     Appearance: theme => send('appearance', { theme }),

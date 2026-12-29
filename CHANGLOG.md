@@ -4,6 +4,10 @@
 
 ## 未发布
 
+### 新增
+
+- 桌面版默认在启动 3 秒后向 GitHub 检查正式版更新，距离上次检查不足 24 小时会跳过。可在偏好设置关闭自动检查，仍可从「更多操作」、偏好设置或 macOS 的「Moye → 检查更新…」手动检查。关闭后重新打开检查窗口，可继续查看当次结果。发现新版可查看说明、稍后提醒或跳过此版本。仅点击下载后才会打开浏览器，需手动安装，无需迁移文档。[PR #14](https://github.com/hyczzz2018/moye/pull/14)
+
 ## 0.4.2（2026-12-29）
 
 [下载安装包与 SHA-256 校验文件](https://github.com/hyczzz2018/moye/releases/tag/v0.4.2) · [Windows 和 Linux 构建](https://github.com/hyczzz2018/moye/actions/runs/52278883512) · [macOS 通用版构建](https://github.com/hyczzz2018/moye/actions/runs/52414645282)
