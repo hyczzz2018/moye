@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Editor } from '@tiptap/core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { makeExtensions, prefersSource, sourceIssueLine } from '../src/markdown'
+import { makeExtensions, normalizeMarkdownTables, prefersSource, sourceIssueLine } from '../src/markdown'
 
 let editor: Editor
 
@@ -103,6 +103,21 @@ describe('Markdown editor', () => {
 })
 
 describe('source mode detection', () => {
+  it('normalizes a list followed immediately by a Markdown table for rich parsing', () => {
+    const input = '1. 列表页：列头：\n| 列 | 格式/说明 |\n| --- | --- |\n| 序号 | 行号 |'
+    const normalized = normalizeMarkdownTables(input)
+    expect(normalized).toBe('1. 列表页：列头：\n\n| 列 | 格式/说明 |\n| --- | --- |\n| 序号 | 行号 |')
+    expect(normalizeMarkdownTables(normalized)).toBe(normalized)
+    expect(open(normalized).querySelectorAll('table')).toHaveLength(1)
+  })
+
+  it('does not alter already separated tables or ordinary list text', () => {
+    const separated = '1. 列表页：列头：\n\n| 列 | 格式/说明 |\n| --- | --- |\n| 序号 | 行号 |'
+    const ordinary = '1. 列表页：列头：\n下一行普通文字'
+    expect(normalizeMarkdownTables(separated)).toBe(separated)
+    expect(normalizeMarkdownTables(ordinary)).toBe(ordinary)
+  })
+
   it.each([
     '\uFEFF---\r\ntitle: 文档\r\n---',
     '+++\ntitle = "文档"\n+++',
