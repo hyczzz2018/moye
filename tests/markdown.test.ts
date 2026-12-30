@@ -130,6 +130,12 @@ describe('source mode detection', () => {
 })
 
 describe('document navigation and common HTML in Markdown', () => {
+  it('accepts escaped square brackets used by array type names in tables', () => {
+    const input = '| 字段 | 类型 |\n| --- | --- |\n| ids | string\\[\\] |'
+    expect(sourceIssueLine(input)).toBe(0)
+    expect(prefersSource(input)).toBe(false)
+  })
+
   it('opens a requirements document, edits a cell and retains adjacent tables and anchors', () => {
     const md = [
       '# 项目清单', '', '[项目列表](#items) · [筛选](#filters)', '',

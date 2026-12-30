@@ -197,7 +197,8 @@ export function sourceIssueLine(text: string): number {
     if (/^\s*(?:>|(?:[-*+]|\d+[.)])\s)/.test(line) || line.includes('|')) inContainer = true
     // The table serializer emits <br> for multiline cells. Only allow plain
     // break tags and continue checking the surrounding text for unsafe HTML.
-    const content = line.replace(/`[^`]+`/g, '\u0000').replace(/\]\(<[^<>]*>/g, '](')
+    const content = line.replace(/`[^`]+`/g, '\u0000').replace(/\\\[\s*\\\]/g, '\u0000')
+      .replace(/\]\(<[^<>]*>/g, '](')
       .replace(/<u>([^<]+)<\/u>/gi, (tag, body: string, index: number, source: string) =>
         source[index - 1] === '\\' || /\u0000|!\[/.test(body) || !body.trim() ? tag : body)
     if (
