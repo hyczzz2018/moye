@@ -169,6 +169,26 @@ export function prefersSource(text: string): boolean {
   return sourceIssueLine(text) !== 0
 }
 
+// Marked treats a table immediately following a list item as part of the
+// list paragraph unless a blank line separates the two blocks. Users often
+// write this common Markdown form without the blank line. Add the separator
+// only for the rich-editor parse so the source text remains byte-for-byte
+// unchanged and can still be restored when switching back to source mode.
+export function normalizeMarkdownTables(text: string): string {
+  const lines = text.split(/\r?\n/)
+  const divider = /^\s*\|?\s*:?-{1,}:?\s*(?:\|\s*:?-{1,}:?\s*)+\|?\s*$/
+  const listItem = /^\s*(?:[-+*]|\d+[.)])\s+\S/
+  const tableHeader = /^\s*\|?\s*[^\r\n|]+\s*\|.+\|?\s*$/
+  for (let index = 1; index + 1 < lines.length; index++) {
+    if (!lines[index - 1].trim() || !listItem.test(lines[index - 1])) continue
+    if (tableHeader.test(lines[index]) && divider.test(lines[index + 1])) {
+      lines.splice(index, 0, '')
+      index++
+    }
+  }
+  return lines.join(text.includes('\r\n') ? '\r\n' : '\n')
+}
+
 export function sourceIssueLine(text: string): number {
   if (/^\uFEFF?(---|\+\+\+)[ \t]*\r?\n(?:[\s\S]*\n)?(?:\1|\.\.\.)[ \t]*(?:\r?\n|$)/.test(text)) return 1
   let fence = ''

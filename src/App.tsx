@@ -12,7 +12,7 @@ import { jumpToAnchor } from './anchors'
 import { WindowControls, ResizeEdges, dragHeader } from './WindowControls'
 import { tabName, useFiles, useTabs, type Tab, type Tabs } from './useFiles'
 import { outline, richText, sourceFirst, wordCount, type Heading } from './document'
-import { makeExtensions, sourceIssueLine } from './markdown'
+import { makeExtensions, normalizeMarkdownTables, sourceIssueLine } from './markdown'
 import { Sidebar, skins, type Preferences, type Panel } from './Sidebar'
 import { UpdateDialog, useUpdates, type Updates } from './Updates'
 import { GlobalSearch } from './GlobalSearch'
@@ -377,7 +377,11 @@ function Workspace({ updates, session, manager, prefs, update, dark }: Settings 
       }
       try {
         const previous = editor.state.doc
-        editor.commands.setContent(text, { contentType: 'markdown', emitUpdate: false, errorOnInvalidContent: true })
+        // Keep the user's source unchanged while accepting a common table
+        // layout that omits the blank line after a list item.
+        editor.commands.setContent(normalizeMarkdownTables(text), {
+          contentType: 'markdown', emitUpdate: false, errorOnInvalidContent: true,
+        })
         remapHistory(false, documentChange(previous, editor.state.doc))
         original.current = { node: editor.state.doc, text }
       } catch { notify('未能解析文档，已保留全部源码。'); return }
