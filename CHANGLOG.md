@@ -4,13 +4,21 @@
 
 ## 未发布
 
+## 0.5.1（2026-12-30）
+
+[下载安装包与 SHA-256 校验文件](https://github.com/hyczzz2018/moye/releases/tag/v0.5.1) · [三端构建记录](https://github.com/hyczzz2018/moye/actions) · [PR #19](https://github.com/hyczzz2018/moye/pull/19) · [PR #21](https://github.com/hyczzz2018/moye/pull/21)
+
 ### 修复
 
 - [Issue #20](https://github.com/hyczzz2018/moye/issues/20) 中，表格里的 `string\[\]`、`long\[\]` 等数组类型写法不再被误判为 LaTeX 语法。关闭文档后重新打开也能进入编辑模式。[PR #21](https://github.com/hyczzz2018/moye/pull/21)
 
 ### 性能
 
-- Issue #18 的初步修复已提交到 [PR #19](https://github.com/hyczzz2018/moye/pull/19)。源码模式下，普通字符输入直接使用输入事件提供的插入长度更新光标历史，避免每次按键扫描完整 Markdown 文本。粘贴、替换和输入法组合继续使用精确差异计算。
+- [Issue #18](https://github.com/hyczzz2018/moye/issues/18) 的初步修复已提交到 [PR #19](https://github.com/hyczzz2018/moye/pull/19)。源码模式下，普通字符输入直接使用输入事件提供的插入长度更新光标历史，避免每次按键扫描完整 Markdown 文本。粘贴、替换和输入法组合继续使用精确差异计算。Issue #18 仍开放，编辑模式超长正文布局卡顿仍在跟进。
+
+### 构建
+
+- 同步 Windows、macOS 和 Linux 应用及安装包版本至 0.5.1。无需迁移文档或重置偏好设置。
 
 ## 0.5.0（2026-12-29）
 
