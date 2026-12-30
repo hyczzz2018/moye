@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { desktop, mac } from './files'
 import { destinationFor, type ReadingPlace } from './links'
-import { documentChange, textChange } from './history'
+import { documentChange, textChange, textInsert } from './history'
 import { CursorNav } from './CursorNav'
 import { jumpToAnchor } from './anchors'
 import { WindowControls, ResizeEdges, dragHeader } from './WindowControls'
@@ -197,9 +197,21 @@ function Workspace({ updates, session, manager, prefs, update, dark }: Settings 
     }
     manager.remember(from)
   }
-  function sourceChanged() {
+  function sourceChanged(event: React.FormEvent<HTMLTextAreaElement>) {
     const el = area.current!
-    manager.history.map(session.id, true, textChange(sourceText.current, el.value, el.selectionStart))
+    const previous = sourceText.current
+    const input = event.nativeEvent as InputEvent
+    const data = input.data
+    const delta = el.value.length - previous.length
+    // Normal typing is already described by the input event. Avoid scanning
+    // the whole Markdown buffer for a one-character insertion in large files.
+    // Paste, replacement and composition fall back to the exact diff mapper.
+    const simpleInsert = input.inputType === 'insertText' && !!data && el.selectionStart === el.selectionEnd &&
+      delta === data.length
+    const transform = simpleInsert
+      ? textInsert(el.selectionStart, data.length)
+      : textChange(previous, el.value, el.selectionStart)
+    manager.history.map(session.id, true, transform)
     sourceText.current = el.value
     changed()
   }
