@@ -83,3 +83,10 @@ export function textChange(before: string, after: string, caret: number) {
   while (end > start && end + delta > start && before[end - 1] === after[end + delta - 1]) end--
   return (pos: number) => pos < start ? pos : Math.max(end, pos) + delta
 }
+
+// Fast path for an ordinary textarea insertion. The input event gives us the
+// inserted length, so mapping does not need to compare the whole document.
+export function textInsert(caret: number, length: number) {
+  const start = caret - length
+  return (pos: number) => pos < start ? pos : pos + length
+}

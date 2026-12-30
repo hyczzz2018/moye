@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { Schema } from '@tiptap/pm/model'
-import { CursorHistory, documentChange, textChange } from '../src/history'
+import { CursorHistory, documentChange, textChange, textInsert } from '../src/history'
 import { actionFor } from '../src/shortcuts'
 
 const at = (pos: number, id = 1, source = false) => ({ pos, id, source, top: pos * 2, left: 10 })
@@ -82,6 +82,13 @@ it('maps textarea positions through Chinese edits, deletion and repeated text', 
   expect(textChange('甲乙丙', '甲丙', 1)(3)).toBe(2)
   expect(textChange('aaa', 'aaaa', 2)(2)).toBe(3)
   expect(textChange('abc', 'a英文c', 3)(0)).toBe(0)
+})
+
+it('maps ordinary textarea insertion from its input event without scanning the document', () => {
+  const map = textInsert(12, 1)
+  expect(map(11)).toBe(12)
+  expect(map(12)).toBe(13)
+  expect(map(50000)).toBe(50001)
 })
 
 for (const mac of [true, false]) {
