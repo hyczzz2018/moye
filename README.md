@@ -4,7 +4,13 @@
 
 [下载最新正式版](https://github.com/hyczzz2018/moye/releases/latest) · [版本更新日志](CHANGLOG.md) · [智能体协作规则](AGENTS.md)
 
-![浅色和深色界面](docs/preview.png)
+## 界面预览
+
+![墨页浅色界面](docs/latest-light.png)
+
+![墨页深色界面](docs/latest-dark.png)
+
+原有功能示意图见 [图表缩放预览](docs/diagram-zoom.png)。
 
 ## 使用
 
