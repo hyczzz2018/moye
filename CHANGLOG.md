@@ -4,6 +4,10 @@
 
 ## 未发布
 
+### 性能
+
+- Issue #18 的初步修复已提交到 [PR #19](https://github.com/hyczzz2018/moye/pull/19)。源码模式下，普通字符输入直接使用输入事件提供的插入长度更新光标历史，避免每次按键扫描完整 Markdown 文本。粘贴、替换和输入法组合继续使用精确差异计算。
+
 ## 0.5.0（2026-12-29）
 
 [下载安装包与 SHA-256 校验文件](https://github.com/hyczzz2018/moye/releases/tag/v0.5.0) · [Windows 构建](https://github.com/hyczzz2018/moye/actions/runs/52527531239/job/162512303975) · [Linux 构建](https://github.com/hyczzz2018/moye/actions/runs/52527531239/job/162512303747) · [PR #17](https://github.com/hyczzz2018/moye/pull/17)
