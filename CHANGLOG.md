@@ -4,6 +4,10 @@
 
 ## 未发布
 
+### 修复
+
+- [Issue #20](https://github.com/hyczzz2018/moye/issues/20) 中，表格里的 `string\[\]`、`long\[\]` 等数组类型写法不再被误判为 LaTeX 语法。关闭文档后重新打开也能进入编辑模式。[PR #21](https://github.com/hyczzz2018/moye/pull/21)
+
 ### 性能
 
 - Issue #18 的初步修复已提交到 [PR #19](https://github.com/hyczzz2018/moye/pull/19)。源码模式下，普通字符输入直接使用输入事件提供的插入长度更新光标历史，避免每次按键扫描完整 Markdown 文本。粘贴、替换和输入法组合继续使用精确差异计算。
